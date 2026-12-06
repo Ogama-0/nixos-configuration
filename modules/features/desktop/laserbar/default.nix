@@ -34,6 +34,33 @@ let
         example = "eDP-1";
         description = "output name the bar, widgets, panel and toasts appear on";
       };
+
+      # Absolute directory paths the wallpaper pool is the union of, as a
+      # function of the darkman variant. Scanned by
+      # qml/desktopwidgets/Wallpaper.qml; see @wallpaperRoots@ in
+      # lib/qml-theme.nix.
+      #
+      # A function and not a plain list, because the pool is variant-dependent
+      # by design: the "dark" tree scans the dark root plus the shared one, the
+      # "light" tree the light root plus the same shared one. Taking the
+      # variant as an argument keeps that split here rather than making every
+      # setter repeat it.
+      #
+      # The default is the in-repo tree this started as. immich-wallpaper.nix
+      # overrides it with its own cache when enabled, which is what turns the
+      # pool from "files committed to the flake" into "two Immich albums" -
+      # with nothing else in the shell aware of the difference.
+      options.ogama.desktop.laserbar.wallpaperRoots = lib.mkOption {
+        type = lib.types.functionTo (lib.types.listOf lib.types.str);
+        default =
+          variant:
+          map (d: "${config.ogama.identity.homePath}/nixos-configuration/assets/wallpaper/${d}") [
+            variant
+            "both"
+          ];
+        defaultText = lib.literalExpression ''variant: [ ".../assets/wallpaper/''${variant}" ".../assets/wallpaper/both" ]'';
+        description = "directories the wallpaper pool is read from, per theme variant";
+      };
     };
 in
 {
@@ -204,7 +231,7 @@ in
               {
                 colors = allColors.${variant};
                 laserColor = if variant == "light" then "#FFFFFF" else "#000000";
-                wallpaperDirs = "${variant} both";
+                wallpaperRoots = lib.concatStringsSep " " (config.ogama.desktop.laserbar.wallpaperRoots variant);
                 # Which output everything but the wallpaper and the lock surface
                 # appears on. See the option for why that is one name and not
                 # a per-screen replication.

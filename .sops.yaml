@@ -12,6 +12,10 @@ creation_rules:
       - age:
           - *admin_ogama
           - *user_ogama_serv
+  - path_regex: sops/laptop\.yaml$
+    key_groups:
+      - age:
+          - *admin_ogama
   - path_regex: sops/calendars\.yaml$
     key_groups:
       - age:

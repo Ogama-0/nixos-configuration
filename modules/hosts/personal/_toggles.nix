@@ -74,5 +74,10 @@
     # lives here, so plugging a monitor in does not duplicate the bar, the
     # clock, the music card or the toasts onto it.
     laserbar.primaryOutput = "eDP-1";
+
+    # The wallpaper pool comes from three Immich albums on oserv, mirrored into
+    # ~/.local/share/wallpapers by a user timer, rather than from files
+    # committed into assets/wallpaper/. Album names are the module's defaults.
+    immichWallpaper.enable = true;
   };
 }

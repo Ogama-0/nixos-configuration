@@ -27,11 +27,22 @@
   # passes a polarity-correct value; this default preserves the dark-ground
   # behaviour for callers that never render these tokens.
   mutedColor ? "#FF${colors.base04}",
-  # Space-separated directory names under assets/wallpaper that the picker
-  # draws from, substituted into Wallpaper.qml's find. Defaulted so
-  # modules/nixosconf/greetd.nix, which renders no Wallpaper.qml, needs no
-  # change. The quickshell module passes "dark both" or "light both".
-  wallpaperDirs ? "both",
+  # Space-separated ABSOLUTE directory paths the wallpaper pool is the union
+  # of, substituted into Wallpaper.qml's find. Paths and not names-under-a-
+  # fixed-root, because the pool moved out of the repo: the Immich sync owns
+  # ~/.local/share/wallpapers/{dark,light,both} and nothing in the QML should
+  # know which root an image came from. Set from
+  # ogama.desktop.laserbar.wallpaperRoots.
+  #
+  # Word-split by the shell, so a path containing a space would break the
+  # find into two. Every producer is Nix-generated, so that is a constraint
+  # on the option rather than a bug here.
+  #
+  # Defaulted EMPTY, not to a plausible directory: greetd.nix and the
+  # lockVariant helper render no Wallpaper.qml, and a default that happened
+  # to exist would hide a missing pass-through behind a working desktop.
+  # Empty makes listProc skip the scan outright - see Wallpaper.qml.
+  wallpaperRoots ? "",
   # Output name the bar, the desktop widgets, the control panel and the
   # toasts appear on; "" means Quickshell.screens[0]. Set from
   # ogama.desktop.laserbar.primaryOutput. Defaulted so greetd.nix and the
@@ -143,7 +154,7 @@ builtins.replaceStrings
     "@panelBorder@"
     "@nameColor@"
     "@mutedColor@"
-    "@wallpaperDirs@"
+    "@wallpaperRoots@"
     "@primaryOutput@"
     "@swaymsgBin@"
     "@capsuleFill@"
@@ -202,7 +213,7 @@ builtins.replaceStrings
     "#33${colors.base05}"
     "#FF${colors.base05}"
     mutedColor
-    wallpaperDirs
+    wallpaperRoots
     primaryOutput
     swaymsgBin
     capsuleFill

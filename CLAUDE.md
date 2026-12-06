@@ -141,4 +141,6 @@ qml/greeter/                  the greetd surfaces - NOT part of the walk
 
 `docs/multi-monitor.md` before touching output layout or which screen a surface lands on — kanshi owns the layout, `ogama.desktop.laserbar.primaryOutput` owns the rest, and the wallpaper and the lock surface are the two deliberate exceptions.
 
+`docs/wallpaper-pool.md` before touching the wallpaper - the pool is a mirror of three Immich albums on `oserv` kept by a user timer, not files in `assets/wallpaper/`, and the seam between the two is one option (`ogama.desktop.laserbar.wallpaperRoots`).
+
 `docs/calendar-stack.md`, `docs/greeter.md`, `docs/status-widget.md`, `docs/notifications.md` and `docs/messages-panel.md` cover those five subsystems' own setup and gotchas. The last of those is also where the KDE Connect SMS surface is written down (with `docs/kdeconnect-sms-payload.md`), and it is the only part of the panel that takes keyboard focus - read its focus section before touching `modes.panel`. `docs/superpowers/{specs,plans}/` holds per-feature design specs and implementation plans, dated and one topic per file.

@@ -70,23 +70,56 @@ Scope {
         root.beginTransition(path)
     }
 
+    // The pool is the union of @wallpaperRoots@ - absolute paths, handed down
+    // by the Nix side. Two of them in practice: the variant directory and the
+    // variant-agnostic one, both under the Immich sync's cache.
+    //
+    // 2>/dev/null is deliberate. A root the sync has not created yet is the
+    // normal state of a fresh machine, and find would otherwise print to
+    // stderr once per missing root while still returning the real images on
+    // stdout - noise that reads like a failure when it is just an empty pool.
+    readonly property string wallpaperRoots: "@wallpaperRoots@"
+
     Process {
         id: listProc
-        running: true
+        // An empty roots string would leave `find` with no path argument, so
+        // it would scan the CWD - the whole session directory. Skip the scan
+        // instead. That is the greeter and render-fixture case, where the Nix
+        // side passes no root at all.
+        running: root.wallpaperRoots.length > 0
         command: [
             "bash", "-c",
-            "cd \"$HOME/nixos-configuration/assets/wallpaper\" && find @wallpaperDirs@ -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) -printf '%h/%f\\n' | sed \"s|^|$HOME/nixos-configuration/assets/wallpaper/|\" | sort"
+            "find " + root.wallpaperRoots + " -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) -print 2>/dev/null | sort"
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 root.imagePaths = this.text.split("\n").map(s => s.trim()).filter(s => s.length > 0)
                 if (root.imagePaths.length === 0)
-                    console.warn("wallpaper: pool empty for dirs '@wallpaperDirs@' - add an image to assets/wallpaper/both/")
+                    console.warn("wallpaper: pool empty for roots '" + root.wallpaperRoots
+                        + "' - check immich-wallpaper-sync.service, or drop an image in the 'both' root")
+
+                // Only seed on the FIRST scan that found anything. rescan()
+                // re-runs this handler while a wallpaper is already up, and
+                // re-seeding there would snap the image over with no
+                // transition - the sync fires on a timer, so that would happen
+                // at arbitrary moments rather than on the 10-minute beat.
                 if (root.pathA === "" && root.imagePaths.length > 0) {
                     root.pathA = root.imagePaths[Math.floor(Math.random() * root.imagePaths.length)]
                     root.activeLayer = 0
                     root.transitionProgress = 1.0
+                    return
                 }
+
+                // The image on screen was pruned - removed from the Immich
+                // album, so the sync deleted the file underneath us. Image
+                // keeps painting its last decoded frame rather than going
+                // black, so this does not look broken until something else
+                // forces a reload, which makes it the kind of bug you find
+                // weeks later. Transition off it now instead.
+                const current = root.currentPath()
+                if (current !== "" && root.imagePaths.length > 0
+                        && root.imagePaths.indexOf(current) === -1)
+                    root.pickNext()
             }
         }
     }
@@ -106,6 +139,23 @@ Scope {
         }
         function togglePicker(): void {
             root.pickerOpen = !root.pickerOpen
+        }
+
+        // Re-read the pool from disk. Called by the Immich sync once it has
+        // actually changed something (see immich-wallpaper.nix); without it a
+        // newly synced album is invisible until the next shell restart,
+        // because listProc runs once at startup and never again.
+        //
+        // Does NOT change the wallpaper on screen - only what the pool and the
+        // picker contain. The one exception is a pool that was empty, where
+        // the handler seeds pathA and the desktop goes from black to an image.
+        function rescan(): void {
+            // Keep the no-root guard that `running` carries declaratively -
+            // assigning it here overwrites that binding, and a forced run with
+            // no path argument is the CWD scan listProc exists to avoid.
+            if (root.wallpaperRoots.length === 0) return
+            listProc.running = false
+            listProc.running = true
         }
     }
 

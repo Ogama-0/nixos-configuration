@@ -2,7 +2,12 @@
 # ogama.desktop.i3.enable is declared by compositor.nix.
 {
   flake.featureModules.home.i3 =
-    { config, pkgs, lib, ... }:
+    {
+      config,
+      pkgs,
+      lib,
+      ...
+    }:
     {
       # Instructions to the module system cannot be conditional config, so these
       # apply always and gate themselves. _-prefixed so import-tree leaves them
@@ -20,8 +25,15 @@
           down = "j";
           left = "h";
           right = "l";
-        in {
-          home.packages = with pkgs; [ playerctl maim xclip i3lock-fancy-rapid feh ];
+        in
+        {
+          home.packages = with pkgs; [
+            playerctl
+            maim
+            xclip
+            i3lock-fancy-rapid
+            feh
+          ];
           xsession.enable = true;
 
           xsession.windowManager.i3 = {
@@ -80,8 +92,7 @@
                 "XF86AudioPlay" = "exec playerctl play-pause";
 
                 # Screenshot with maim
-                "Print" =
-                  "exec --no-startup-id bash -c 'maim -s | xclip -selection clipboard -t image/png'";
+                "Print" = "exec --no-startup-id bash -c 'maim -s | xclip -selection clipboard -t image/png'";
               };
 
               modes = {
@@ -94,11 +105,26 @@
                 };
               };
 
-              startup = [{
-                command =
-                  "feh --bg-fill ${../../../../assets/wallpaper/light/background_monocle.png}";
-                always = true;
-              }];
+              # A Nix path literal, so this image is copied into the store and
+              # feh reads it from there - which is why it has to be a file that
+              # actually exists in the repo, and why deleting it breaks `nix
+              # flake check` for this profile rather than just the wallpaper.
+              #
+              # Deliberately NOT the Immich pool (see docs/wallpaper-pool.md).
+              # That pool is a runtime mirror kept by a user timer against an
+              # API key in sops/laptop.yaml, and epita is a school machine with
+              # neither the key nor a reason to reach oserv. One static image
+              # out of the store is the whole feature here.
+              #
+              # nausicaa.png because it is the only image left in assets/ after
+              # the wallpapers moved to Immich, and it is load-bearing for the
+              # light lockscreen too - so it will not be deleted casually.
+              startup = [
+                {
+                  command = "feh --bg-fill ${../../../../assets/lockscreen/nausicaa.png}";
+                  always = true;
+                }
+              ];
 
               fonts = {
                 names = [ "Noto Sans" ];
