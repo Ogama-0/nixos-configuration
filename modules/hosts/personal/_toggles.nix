@@ -64,5 +64,15 @@
     font.enable = true;
     gtk.enable = true;
     thunderbird.enable = true;
+
+    # Automatic output layout on hotplug. The profiles - which is to say
+    # where the external screen sits - are in
+    # modules/features/desktop/kanshi.nix.
+    kanshi.enable = true;
+
+    # The built-in panel. Everything but the wallpaper and the lock surface
+    # lives here, so plugging a monitor in does not duplicate the bar, the
+    # clock, the music card or the toasts onto it.
+    laserbar.primaryOutput = "eDP-1";
   };
 }

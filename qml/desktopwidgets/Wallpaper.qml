@@ -10,6 +10,13 @@ Scope {
     property var imagePaths: []
     property bool pickerOpen: false
 
+    // The background goes on every screen; the PICKER does not. It is a
+    // modal grid that takes keyboard focus, and one per output would mean
+    // two of them fighting over it. Pinned to the same screen as the rest of
+    // the shell, handed down by shell.qml; null falls back to the
+    // compositor's choice, which is what the render fixtures get.
+    property var primaryScreen: null
+
     // Review Focus 4: a mode whose pool is empty (nothing in dark/ and nothing
     // in both/) would otherwise leave no wallpaper at all and no clue why.
     property bool wallpaperPoolEmpty: root.imagePaths.length === 0
@@ -112,142 +119,163 @@ Scope {
         easing.type: Easing.InOutCubic
     }
 
-    PanelWindow {
-        anchors {
-            top: true
-            bottom: true
-            left: true
-            right: true
-        }
+    // One wallpaper surface per output, not one for the whole session.
+    //
+    // A bare PanelWindow has no `screen`, which means the compositor puts it
+    // wherever it likes - with two monitors that is one screen painted and
+    // one left on the black `color` below. Everything the image needs lives
+    // on the Scope above (pathA/pathB, the transition, the picker's choice),
+    // so replication costs one layer surface per screen and the two stay in
+    // step by property binding: the same image, the same wipe, at the same
+    // moment on both.
+    //
+    // Deliberately the only per-output surface in the shell. The bar, the
+    // widgets and the panel are pinned to one screen - see shell.qml - but a
+    // screen with no wallpaper is just a black rectangle, so this one is
+    // worth the second copy.
+    Variants {
+        model: Quickshell.screens
 
-        WlrLayershell.namespace: "wallpaper-bg"
-        WlrLayershell.layer: WlrLayer.Background
-        exclusionMode: ExclusionMode.Ignore
-        focusable: false
-        mask: Region {}
-        color: "#000000"
+        PanelWindow {
+            required property var modelData
+            screen: modelData
 
-        Item {
-            anchors.fill: parent
-            clip: true
-
-            Item {
-                id: layerA
-                anchors.fill: parent
-
-                readonly property bool incoming: root.activeLayer === 0
-                readonly property real p: root.transitionProgress
-
-                z: incoming ? 2 : 1
-                visible: incoming || p < 1.0
-                opacity: root.transitionType === 0 ? (incoming ? p : 1.0 - p) : 1.0
-
-                layer.enabled: root.transitionType !== 0 && incoming && p < 1.0
-                layer.effect: MultiEffect {
-                    maskEnabled: true
-                    maskSource: maskA
-                    maskThresholdMin: 0.0
-                    maskSpreadAtMin: 0.0
-                }
-
-                Item {
-                    id: maskA
-                    anchors.fill: parent
-                    visible: false
-                    layer.enabled: true
-
-                    Rectangle {
-                        color: "white"
-
-                        readonly property real p: layerA.p
-                        readonly property real cx: root.originX * parent.width
-                        readonly property real cy: root.originY * parent.height
-                        readonly property real maxR: Math.sqrt(
-                            Math.max(cx, parent.width - cx) * Math.max(cx, parent.width - cx) +
-                            Math.max(cy, parent.height - cy) * Math.max(cy, parent.height - cy))
-
-                        width: root.transitionType === 1
-                            ? (root.wipeVertical ? parent.width : p * parent.width)
-                            : p * maxR * 2
-                        height: root.transitionType === 1
-                            ? (root.wipeVertical ? p * parent.height : parent.height)
-                            : p * maxR * 2
-                        x: root.transitionType === 1 ? 0 : cx - width / 2
-                        y: root.transitionType === 1
-                            ? (root.wipeVertical ? parent.height - height : 0)
-                            : cy - height / 2
-                        radius: root.transitionType === 2 ? width / 2 : 0
-                    }
-                }
-
-                Image {
-                    anchors.fill: parent
-                    source: root.pathA ? "file://" + root.pathA : ""
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: true
-                    sourceSize.width: parent.width
-                    sourceSize.height: parent.height
-                }
+            anchors {
+                top: true
+                bottom: true
+                left: true
+                right: true
             }
 
+            WlrLayershell.namespace: "wallpaper-bg"
+            WlrLayershell.layer: WlrLayer.Background
+            exclusionMode: ExclusionMode.Ignore
+            focusable: false
+            mask: Region {}
+            color: "#000000"
+
             Item {
-                id: layerB
                 anchors.fill: parent
-
-                readonly property bool incoming: root.activeLayer === 1
-                readonly property real p: root.transitionProgress
-
-                z: incoming ? 2 : 1
-                visible: incoming || p < 1.0
-                opacity: root.transitionType === 0 ? (incoming ? p : 1.0 - p) : 1.0
-
-                layer.enabled: root.transitionType !== 0 && incoming && p < 1.0
-                layer.effect: MultiEffect {
-                    maskEnabled: true
-                    maskSource: maskB
-                    maskThresholdMin: 0.0
-                    maskSpreadAtMin: 0.0
-                }
+                clip: true
 
                 Item {
-                    id: maskB
+                    id: layerA
                     anchors.fill: parent
-                    visible: false
-                    layer.enabled: true
 
-                    Rectangle {
-                        color: "white"
+                    readonly property bool incoming: root.activeLayer === 0
+                    readonly property real p: root.transitionProgress
 
-                        readonly property real p: layerB.p
-                        readonly property real cx: root.originX * parent.width
-                        readonly property real cy: root.originY * parent.height
-                        readonly property real maxR: Math.sqrt(
-                            Math.max(cx, parent.width - cx) * Math.max(cx, parent.width - cx) +
-                            Math.max(cy, parent.height - cy) * Math.max(cy, parent.height - cy))
+                    z: incoming ? 2 : 1
+                    visible: incoming || p < 1.0
+                    opacity: root.transitionType === 0 ? (incoming ? p : 1.0 - p) : 1.0
 
-                        width: root.transitionType === 1
-                            ? (root.wipeVertical ? parent.width : p * parent.width)
-                            : p * maxR * 2
-                        height: root.transitionType === 1
-                            ? (root.wipeVertical ? p * parent.height : parent.height)
-                            : p * maxR * 2
-                        x: root.transitionType === 1 ? 0 : cx - width / 2
-                        y: root.transitionType === 1
-                            ? (root.wipeVertical ? parent.height - height : 0)
-                            : cy - height / 2
-                        radius: root.transitionType === 2 ? width / 2 : 0
+                    layer.enabled: root.transitionType !== 0 && incoming && p < 1.0
+                    layer.effect: MultiEffect {
+                        maskEnabled: true
+                        maskSource: maskA
+                        maskThresholdMin: 0.0
+                        maskSpreadAtMin: 0.0
+                    }
+
+                    Item {
+                        id: maskA
+                        anchors.fill: parent
+                        visible: false
+                        layer.enabled: true
+
+                        Rectangle {
+                            color: "white"
+
+                            readonly property real p: layerA.p
+                            readonly property real cx: root.originX * parent.width
+                            readonly property real cy: root.originY * parent.height
+                            readonly property real maxR: Math.sqrt(
+                                Math.max(cx, parent.width - cx) * Math.max(cx, parent.width - cx) +
+                                Math.max(cy, parent.height - cy) * Math.max(cy, parent.height - cy))
+
+                            width: root.transitionType === 1
+                                ? (root.wipeVertical ? parent.width : p * parent.width)
+                                : p * maxR * 2
+                            height: root.transitionType === 1
+                                ? (root.wipeVertical ? p * parent.height : parent.height)
+                                : p * maxR * 2
+                            x: root.transitionType === 1 ? 0 : cx - width / 2
+                            y: root.transitionType === 1
+                                ? (root.wipeVertical ? parent.height - height : 0)
+                                : cy - height / 2
+                            radius: root.transitionType === 2 ? width / 2 : 0
+                        }
+                    }
+
+                    Image {
+                        anchors.fill: parent
+                        source: root.pathA ? "file://" + root.pathA : ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        sourceSize.width: parent.width
+                        sourceSize.height: parent.height
                     }
                 }
 
-                Image {
+                Item {
+                    id: layerB
                     anchors.fill: parent
-                    source: root.pathB ? "file://" + root.pathB : ""
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: true
-                    sourceSize.width: parent.width
-                    sourceSize.height: parent.height
+
+                    readonly property bool incoming: root.activeLayer === 1
+                    readonly property real p: root.transitionProgress
+
+                    z: incoming ? 2 : 1
+                    visible: incoming || p < 1.0
+                    opacity: root.transitionType === 0 ? (incoming ? p : 1.0 - p) : 1.0
+
+                    layer.enabled: root.transitionType !== 0 && incoming && p < 1.0
+                    layer.effect: MultiEffect {
+                        maskEnabled: true
+                        maskSource: maskB
+                        maskThresholdMin: 0.0
+                        maskSpreadAtMin: 0.0
+                    }
+
+                    Item {
+                        id: maskB
+                        anchors.fill: parent
+                        visible: false
+                        layer.enabled: true
+
+                        Rectangle {
+                            color: "white"
+
+                            readonly property real p: layerB.p
+                            readonly property real cx: root.originX * parent.width
+                            readonly property real cy: root.originY * parent.height
+                            readonly property real maxR: Math.sqrt(
+                                Math.max(cx, parent.width - cx) * Math.max(cx, parent.width - cx) +
+                                Math.max(cy, parent.height - cy) * Math.max(cy, parent.height - cy))
+
+                            width: root.transitionType === 1
+                                ? (root.wipeVertical ? parent.width : p * parent.width)
+                                : p * maxR * 2
+                            height: root.transitionType === 1
+                                ? (root.wipeVertical ? p * parent.height : parent.height)
+                                : p * maxR * 2
+                            x: root.transitionType === 1 ? 0 : cx - width / 2
+                            y: root.transitionType === 1
+                                ? (root.wipeVertical ? parent.height - height : 0)
+                                : cy - height / 2
+                            radius: root.transitionType === 2 ? width / 2 : 0
+                        }
+                    }
+
+                    Image {
+                        anchors.fill: parent
+                        source: root.pathB ? "file://" + root.pathB : ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        sourceSize.width: parent.width
+                        sourceSize.height: parent.height
+                    }
                 }
             }
         }
@@ -255,6 +283,7 @@ Scope {
 
     PanelWindow {
         id: pickerWindow
+        screen: root.primaryScreen
         visible: root.pickerOpen
 
         anchors {

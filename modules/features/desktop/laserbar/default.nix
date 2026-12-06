@@ -10,6 +10,30 @@ let
         defaultText = lib.literalExpression "config.ogama.desktop.sway.enable";
         description = "the sway laser bar, its panels and widgets";
       };
+
+      # Which output the shell lives on.
+      #
+      # Everything the bar owns is a single-screen surface: the bar itself,
+      # the desktop widgets, the control panel, the toasts. Replicating them
+      # per output is not free - the bar alone is two continuously animated
+      # layer surfaces with their own shaders - and a second copy of the
+      # clock and the music card is clutter rather than a feature.
+      #
+      # The wallpaper is the deliberate exception and ignores this: it goes
+      # on every screen (see qml/desktopwidgets/Wallpaper.qml), and the lock
+      # surface covers every screen too, because WlSessionLock is per-output
+      # by protocol and a lock that missed one would not be a lock.
+      #
+      # Empty means "whatever Quickshell.screens lists first", which is what
+      # the render fixtures get. A name that is not currently connected falls
+      # back to the same thing, so unplugging the laptop panel does not take
+      # the shell with it.
+      options.ogama.desktop.laserbar.primaryOutput = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        example = "eDP-1";
+        description = "output name the bar, widgets, panel and toasts appear on";
+      };
     };
 in
 {
@@ -181,6 +205,10 @@ in
                 colors = allColors.${variant};
                 laserColor = if variant == "light" then "#FFFFFF" else "#000000";
                 wallpaperDirs = "${variant} both";
+                # Which output everything but the wallpaper and the lock surface
+                # appears on. See the option for why that is one name and not
+                # a per-screen replication.
+                primaryOutput = config.ogama.desktop.laserbar.primaryOutput;
                 inherit
                   systemctlBin
                   swaymsgBin

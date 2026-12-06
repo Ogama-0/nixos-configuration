@@ -281,6 +281,19 @@ Scope {
     // single-screen session and every render fixture get.
     property string targetScreen: ""
 
+    // The same choice as a ShellScreen, for the surfaces below that are a
+    // single PanelWindow rather than a Variants: the toasts. Resolved here
+    // and not in NotificationToasts, so a toast cannot land on a different
+    // output than the panel its notification centre lives in.
+    readonly property var targetScreenObj: {
+        const all = Quickshell.screens;
+        if (all.length === 0) return null;
+        if (root.targetScreen !== "")
+            for (let i = 0; i < all.length; i++)
+                if (all[i].name === root.targetScreen) return all[i];
+        return all[0];
+    }
+
     function summon(): void {
         if (panelState !== "gone") return;
         // Only re-arm after a FREE dismiss, where the clip is parked at full
@@ -527,6 +540,7 @@ Scope {
 
     NotificationToasts {
         id: toasts
+        screen: root.targetScreenObj
         uiScale: 1
         clock: nowClock
         onActivated: record => root.runAction(record)

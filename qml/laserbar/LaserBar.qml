@@ -24,6 +24,29 @@ Scope {
     property bool mprisRemote: false
     property var mprisRemoteLevels: []
 
+    // The one output the bar appears on, by name. shell.qml resolves it (see
+    // its primaryScreen binding) and hands the resolved NAME down, so this
+    // never has to deal with "configured but not plugged in".
+    //
+    // Empty means every screen, which is what the render fixtures get: they
+    // instantiate LaserBar directly and never set this.
+    //
+    // Why one screen and not all of them: the bar is two continuously
+    // animated layer surfaces with their own shaders while it is revealed,
+    // and a second copy on a monitor you are not looking at is that cost
+    // again for nothing. The workspace strip is the only part that was ever
+    // per-output, and workspacesFor() still takes a screen name so that
+    // stays correct if this is ever widened again.
+    property string barOutput: ""
+
+    readonly property var barScreens: {
+        const all = Quickshell.screens;
+        if (root.barOutput === "") return all;
+        const match = all.filter(s => s.name === root.barOutput);
+        return match.length > 0 ? match : [];
+    }
+
+
     // Raised when the clock capsule is clicked. shell.qml owns the panel;
     // the bar only reports the click.
     signal panelRequested
@@ -33,26 +56,61 @@ Scope {
     // closes, so "the workspaces it reports" is already "the workspaces with
     // windows" - the swaybar question.
     //
-    // Takes the screen, because each bar shows its own output's workspaces.
+    // EVERY workspace, on every output - not only this bar's. The bar used to
+    // be replicated per screen and each copy showed its own output's
+    // workspaces, which is why this takes a screen name at all. Now that it
+    // is pinned to one output (see barOutput), filtering would simply hide
+    // the workspaces living on the external screen: there is no second bar
+    // left to show them. A workspace with windows in it that appears nowhere
+    // in the shell is worse than a slightly longer strip.
+    //
+    // So nothing is dropped and the ones that are somewhere else are MARKED.
+    // `screenName` is still the bar's own output, and it is what every flag
+    // below is relative to.
     function workspacesFor(screenName) {
         const out = [];
         const all = I3.workspaces ? I3.workspaces.values : [];
         for (let i = 0; i < all.length; i++) {
             const w = all[i];
-            if (screenName && w.monitor && w.monitor.name !== screenName) continue;
+            const where = w.monitor ? w.monitor.name : "";
             out.push({
                 // Keyed on id, not number: sway reports number -1 for every
                 // named workspace, so two of those collide on one key and the
                 // strip loses track of which cell is which.
                 id: w.id,
                 number: w.number,
-                // `active`, not `focused`: focused means active AND on the
-                // focused monitor, so the bar on a second screen would never
-                // highlight anything.
-                focused: w.active,
+                // `focused`, not `active`. This read `active` back when the
+                // bar was per-output, because focused means active AND on the
+                // focused monitor and a bar on a second screen would never
+                // have highlighted anything. One bar showing every output
+                // inverts that: `active` is true of one workspace PER OUTPUT,
+                // so two cells claim the highlight at once - and the group's
+                // accent wash takes the first match (see accentFromX), so the
+                // second claim does not even show up as a visible bug, the
+                // wash just lands on the wrong cell. `focused` is global and
+                // singular, which is what one wash can express.
+                focused: w.focused,
+                // Lives on another output: the tick under the cell.
+                remote: screenName !== "" && where !== "" && where !== screenName,
+                // Displayed on its own output right now, as opposed to merely
+                // open there. Drawn as the tick at full ink rather than
+                // faint, so the strip distinguishes "that is on the other
+                // screen in front of you" from "that is parked over there".
+                displayed: w.active,
                 icon: root.iconFor(w.number)
             });
         }
+        // Sway's IPC lists workspaces grouped by output, so the external
+        // screen's clump at the end and the strip reads "1 2 4 6 9 10 3".
+        // Sorted by number it reads "1 2 3 4 6 9 10" with 3 marked, which is
+        // the entire point of showing them. Named workspaces report number -1
+        // and go last, keeping IPC order among themselves.
+        out.sort((a, b) => {
+            if (a.number <= 0 && b.number <= 0) return 0;
+            if (a.number <= 0) return 1;
+            if (b.number <= 0) return -1;
+            return a.number - b.number;
+        });
         return out;
     }
 
@@ -174,7 +232,7 @@ Scope {
     }
 
     Variants {
-        model: Quickshell.screens
+        model: root.barScreens
 
         PanelWindow {
             id: panel
@@ -233,7 +291,7 @@ Scope {
             }
             readonly property real beamY: implicitHeight - bottomPadding - 22 * uiScale
 
-            // This output's workspaces.
+            // Every workspace, with the ones on other outputs marked.
             readonly property var workspaceList:
                 root.workspacesFor(modelData ? modelData.name : "")
 

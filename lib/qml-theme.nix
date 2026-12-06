@@ -32,6 +32,12 @@
   # modules/nixosconf/greetd.nix, which renders no Wallpaper.qml, needs no
   # change. The quickshell module passes "dark both" or "light both".
   wallpaperDirs ? "both",
+  # Output name the bar, the desktop widgets, the control panel and the
+  # toasts appear on; "" means Quickshell.screens[0]. Set from
+  # ogama.desktop.laserbar.primaryOutput. Defaulted so greetd.nix and the
+  # lockVariant helper, which render none of those surfaces, need no change -
+  # and so the render fixtures keep their single-screen behaviour.
+  primaryOutput ? "",
   # Bar-module capsule colours. Not a single base16 slot: the plate is the
   # light one and the outline the dark one, and those swap between the
   # variants (dark base05 is near-white, light base05 is near-black). The
@@ -138,6 +144,7 @@ builtins.replaceStrings
     "@nameColor@"
     "@mutedColor@"
     "@wallpaperDirs@"
+    "@primaryOutput@"
     "@swaymsgBin@"
     "@capsuleFill@"
     "@capsuleInk@"
@@ -196,6 +203,7 @@ builtins.replaceStrings
     "#FF${colors.base05}"
     mutedColor
     wallpaperDirs
+    primaryOutput
     swaymsgBin
     capsuleFill
     capsuleInk

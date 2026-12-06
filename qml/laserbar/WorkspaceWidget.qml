@@ -7,7 +7,13 @@ import "." as Components
 // The list is a property rather than a direct Quickshell.I3 read, so this
 // renders a list and something else decides where the list comes from
 // (LaserBar.qml wires the live one). Each entry is { id, number, focused,
-// icon }.
+// remote, displayed, icon }.
+//
+// `remote` means the workspace lives on an output other than the one this bar
+// is on, and `displayed` means it is the one currently shown on its own
+// output. Together they are the tick under the cell: present when remote, at
+// full ink when displayed and faint otherwise - so the strip says both "that
+// is elsewhere" and "that is what is on the other screen right now".
 Item {
     id: root
 
@@ -39,7 +45,10 @@ Item {
     // it, which is also how the render test catches a cell mid-growth.
     property int transitionDuration: 0
 
-    property real maxCells: 10
+    // Only feeds reservedWidth. Was 10, one per numbered workspace, back when
+    // the strip showed a single output; one bar now shows every output's, so
+    // the realistic ceiling is the ten plus a named workspace or two.
+    property real maxCells: 12
     // What the group should reserve, so its item never resizes mid-animation.
     readonly property real reservedWidth:
         maxCells * (cellWidthPlain + 6 * uiScale) + (cellWidthFocused - cellWidthPlain)
@@ -116,6 +125,14 @@ Item {
         for (let i = 0; i < live.length; i++) {
             if (live[i].wsId !== incoming[i].id) return false;
             if (live[i].focused !== incoming[i].focused) return false;
+            // Defaulted the same way sync() defaults them. The render
+            // fixtures hand in entries with neither key, and comparing a
+            // stored false against an undefined would report "not what we
+            // are showing" on every i3 event forever.
+            const wantRemote = incoming[i].remote === undefined ? false : incoming[i].remote;
+            const wantDisplayed = incoming[i].displayed === undefined ? false : incoming[i].displayed;
+            if (live[i].remote !== wantRemote) return false;
+            if (live[i].displayed !== wantDisplayed) return false;
             if (live[i].icon !== incoming[i].icon) return false;
         }
         return true;
@@ -140,6 +157,8 @@ Item {
             if (at !== i) cellModel.move(at, i, 1);
             const cur = cellModel.get(i);
             if (cur.focused !== want.focused) cellModel.setProperty(i, "focused", want.focused);
+            if (cur.remote !== want.remote) cellModel.setProperty(i, "remote", want.remote);
+            if (cur.displayed !== want.displayed) cellModel.setProperty(i, "displayed", want.displayed);
             if (cur.icon !== want.icon) cellModel.setProperty(i, "icon", want.icon);
             if (cur.number !== want.number) cellModel.setProperty(i, "number", want.number);
             if (cur.dying !== want.dying) cellModel.setProperty(i, "dying", want.dying);
@@ -165,6 +184,8 @@ Item {
         for (let i = 0; i < incoming.length; i++) {
             const w = incoming[i];
             next.push({ wsId: w.id, number: w.number, focused: w.focused,
+                        remote: w.remote === undefined ? false : w.remote,
+                        displayed: w.displayed === undefined ? false : w.displayed,
                         icon: w.icon === undefined ? "plain" : w.icon, dying: false });
         }
 
@@ -176,7 +197,12 @@ Item {
             if (r.dying || present[r.wsId]) continue;
             membershipChanged = true;
             next.splice(Math.min(i, next.length), 0,
+                        // Every key the live rows carry. ListModel fixes its
+                        // roles from the first row inserted, so a dying row
+                        // missing one would make that role unreadable on the
+                        // rows that do have it.
                         { wsId: r.wsId, number: r.number, focused: false,
+                          remote: r.remote, displayed: false,
                           icon: r.icon, dying: true });
         }
 
@@ -256,6 +282,11 @@ Item {
             required property int number
             required property bool focused
             required property string icon
+            // NOT named `visible`: that is Item's own property, and a
+            // `required property bool visible` on the delegate would shadow
+            // it and hide every cell the moment the role said false.
+            required property bool remote
+            required property bool displayed
 
             readonly property real cw: root.widthAt(index)
 
@@ -289,6 +320,36 @@ Item {
                 font.weight: cell.focused ? Font.Bold : Font.DemiBold
                 x: (cell.cw - width) / 2
                 y: 21 * root.uiScale
+            }
+
+            // "This one is on the other screen." A rounded tick along the
+            // bottom edge, which is the same shape vocabulary as the cell
+            // dividers rotated ninety degrees - the bar has no other way of
+            // saying a quiet thing about a cell, and an icon or a second
+            // glyph at 27px of width has nowhere to go.
+            //
+            // Full ink when that workspace is what the other output is
+            // actually showing, faint when it is merely parked there. Not a
+            // colour change: the strip is monochrome ink on the capsule
+            // plate by design, and a second hue here would read as a status
+            // light rather than a location.
+            //
+            // Centred in the band between the number's glyph box and the
+            // capsule's outline - measured off a render, not guessed. The
+            // number sits at y 21 with a 12px face and its glyphs bottom out
+            // around 32; the plate's black border eats the cell from about
+            // 37. At bodyHeight - 3.4 the tick merged INTO that border and
+            // read as a thicker outline under one cell rather than as a
+            // mark. 4.8 puts it clear of both.
+            Rectangle {
+                visible: cell.remote
+                width: 10 * root.uiScale
+                height: 1.6 * root.uiScale
+                radius: height / 2
+                x: (cell.cw - width) / 2
+                y: root.bodyHeight - 4.8 * root.uiScale
+                color: "@capsuleInk@"
+                opacity: cell.displayed ? 1 : 0.45
             }
         }
     }
