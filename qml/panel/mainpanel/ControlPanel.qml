@@ -530,6 +530,10 @@ Scope {
         uiScale: 1
         clock: nowClock
         onActivated: record => root.runAction(record)
+        // What the button on an open toast says, and whether it has one at
+        // all. The toasts cannot answer this themselves: the table below is
+        // the only place that knows what a click on a notification does.
+        actionLabel: record => root.actionLabel(record)
     }
 
     // What clicking a notification does.
@@ -542,6 +546,15 @@ Scope {
     // not decoration - a row that has to resolve something in order to know
     // whether it matches would otherwise resolve it twice, which is exactly
     // what the default-action row below was doing.
+    //
+    // `label` is the third column, and it is what an open toast puts on its
+    // button - given the same (record, claim) pair, so the default-action row
+    // can name the sender's own action rather than inventing a word for it.
+    // A row with NO label is a row with no button: the toast expands, you
+    // read it, and a click anywhere folds it back. That is deliberate for
+    // the two rows that have it - a transient has nothing to act on, and the
+    // catch-all's "open the centre" is this shell's doing rather than
+    // something the notification offered.
     //
     // NOTE: the server already advertises `actionsSupported: true`, so some
     // senders attach their own actions that nothing has ever invoked. Those
@@ -584,13 +597,18 @@ Scope {
             // SMS app announces itself as "Messages".
             match: r => (r.appName || "") === "KDE Connect"
                         && (r.summary || "") === "Messages",
-            run: r => root.openMessages("")
+            run: r => root.openMessages(""),
+            label: r => "Reply"
         },
         {
             // Resolved once: `match` returns the action itself, and `run`
             // is handed it rather than walking `ref.actions` a second time.
             match: r => root.defaultAction(r),
-            run: (r, action) => action.invoke()
+            run: (r, action) => action.invoke(),
+            // The sender's own wording, which is the point of reading
+            // `actions` at all. "Open" only covers a sender that set a
+            // default action with no text, which is legal and rare.
+            label: (r, action) => action.text || "Open"
         },
         {
             match: r => true,
@@ -604,6 +622,19 @@ Scope {
             const claim = rule.match(record);
             if (claim) { rule.run(record, claim); return; }
         }
+    }
+
+    // The same walk, stopping one column short: what the matching row would
+    // CALL itself. Resolved through the table rather than by asking the
+    // record for actions directly, so the button and the click can never
+    // disagree about which row claimed it.
+    function actionLabel(record) {
+        if (!record) return "";
+        for (const rule of actionTable) {
+            const claim = rule.match(record);
+            if (claim) return rule.label ? rule.label(record, claim) : "";
+        }
+        return "";
     }
 
     // Open the centre with this notification's group already unfolded, so a

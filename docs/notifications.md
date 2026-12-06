@@ -47,24 +47,44 @@ keeps the *strongest* urgency it holds, or a routine notification packing
 into a critical one would quietly hand it an expiry. Asserted by
 `tests/laserbar/panel-notify-urgency.qml`.
 
-**A click resolves in this order, and no other branch exists:**
+**A click on the PLATE only ever opens or folds, and no other branch exists:**
 
 1. dragged more than `tapSlop` → it was a gesture. Nothing.
-2. packed **and** collapsed → expand. The app action never fires: the action
-   belongs to one notification and a pack is several.
-3. packed, open, pressed within `headBand` of the top → collapse.
-4. otherwise → `activated(record)`, and the toast retires with it.
+2. otherwise → `toggle(id)`. Collapsed opens, open folds back.
 
-`ControlPanel.actionTable` resolves step 4. It is data, not a switch: `match`
-takes the record and returns a bool, `run` does the thing, first match wins,
-the last row matches everything. Adding an app is adding a row.
+Open means *read it*: `NotificationRow.expanded` goes true, so the body
+wraps instead of eliding to one line, and a pack shows every row it holds
+rather than its count. The clock stops while it is open — the sweep already
+treats `open` like `held` — so an expanded toast stays until you fold it
+back, and folding gives it a fresh life through `renew()`.
+
+**The action is a button inside the open plate, and nothing else fires it.**
+A click used to invoke it directly, which meant reading a long notification
+risked launching something, and seeing what an action *would* do required
+having already done it. `actionPill` carries its own `MouseArea`; `body` sits
+at `z: 1` so that area wins the press, and everything that reaches the drag
+area underneath is therefore "anywhere else" by definition. Pressing it
+emits `activated(record)` and retires the toast — acting on a notification is
+being done with it, and a Critical one never expires on its own.
+
+A **pack never gets a button**, the same rule the old collapsed-pack branch
+encoded: the action belongs to one notification and a pack is several.
+
+`ControlPanel.actionTable` resolves both halves. It is data, not a switch:
+`match` takes the record and returns a bool, `run` does the thing, `label`
+names it for the button, first match wins, the last row matches everything.
+Adding an app is adding a row. A row with **no `label` has no button** —
+that is the transient row (nothing to act on) and the catch-all (opening the
+centre is this shell's idea, not something the notification offered), so
+those expand, get read, and fold back.
 
 Two things it gets right that are easy to get wrong: the KDE Connect row
 matches **SMS only** (`summary === "Messages"`), because *everything* from the
 phone arrives relayed under that app name and a battery warning should not
 open the compose surface; and the sender-actions row invokes the action whose
 identifier is `default`, not `actions[0]`, which is merely whichever one the
-sender happened to list first.
+sender happened to list first — and labels its button with that action's own
+`text`, which is the point of reading `actions` at all.
 
 ## Traps
 

@@ -52,10 +52,6 @@ PanelWindow {
     // centre, which is where a backlog belongs anyway.
     readonly property int maxInToast: 5
 
-    // Only the top of an open pack folds it back, exactly as the centre does
-    // it (NotificationPane's bottomMargin trick) - the entries underneath are
-    // their own targets.
-    readonly property real headBand: 28 * uiScale
     // Past this much of the plate.s width, letting go throws it away. A third
     // was a long way to push something you have already decided about; this is
     // about 55px, and the flick below means you usually travel less than that.
@@ -69,10 +65,18 @@ PanelWindow {
     // the way out.
     readonly property real tapSlop: 5
 
-    // Fired when a click lands on a notification that is not a collapsed
-    // pack. ControlPanel decides what that means; this only knows that you
-    // asked for it.
+    // Fired when the action button on an EXPANDED toast is pressed - never
+    // by a click on the plate itself. ControlPanel decides what the action
+    // actually does; this only knows that you asked for it.
     signal activated(var record)
+
+    // `record => string`: the label for that notification's action, or "" if
+    // it has none. Handed down by ControlPanel, which owns the action table
+    // and is therefore the only thing that can answer it - a toast knowing
+    // that a KDE Connect SMS opens the compose surface would be the second
+    // copy of that knowledge. "" means no button: there is nothing to offer
+    // and an inert one would be a lie.
+    property var actionLabel: null
 
     // [{ items, born, leaving, app, open, urgency }] - newest item first
     property var live: []
@@ -237,9 +241,10 @@ PanelWindow {
         reaper.restart();
     }
 
-    // Clicking a packed toast opens it where it stands, rather than making
-    // you go to the centre to find out what the count was hiding. Opening
-    // also stops the clock: you are reading it.
+    // Clicking a toast opens it where it stands - the whole body rather than
+    // the one line it was elided to, and everything a pack's count was
+    // hiding, instead of sending you to the centre to find out. Opening also
+    // stops the clock: you are reading it.
     //
     // Not an arrival: `entry` is called without the last argument, so
     // `arrive` is false and the rebuilt delegate does not replay the fly-in
@@ -362,6 +367,23 @@ PanelWindow {
                 readonly property var head: modelData.items[0]
                 readonly property bool packed: modelData.items.length > 1
 
+                // Resolved once per delegate, which is also once per change
+                // to the model - cheap enough, and it cannot be a live
+                // binding anyway: what the action IS depends on the sender's
+                // own action list, which only ControlPanel reads.
+                //
+                // Empty for a pack, on purpose. The action belongs to ONE
+                // notification and a pack is several, so a single button on
+                // top of three messages would be picking one of them for
+                // you - the same reason a collapsed pack never fired the
+                // action either.
+                readonly property string actionText: {
+                    if (packed || !root.actionLabel || !head) return "";
+                    return root.actionLabel(head) || "";
+                }
+                readonly property color actionColor:
+                    root.wireColorFor(modelData.urgency)
+
                 // How far the plate has been dragged, and whether letting go
                 // would throw it away.
                 property real dragX: 0
@@ -471,6 +493,12 @@ PanelWindow {
 
                     Column {
                         id: body
+                        // ABOVE the drag MouseArea below, so the action
+                        // button's own MouseArea gets the press. z beats
+                        // declaration order, and nothing else in here
+                        // accepts mouse events - a click on the text falls
+                        // straight through to the drag area as before.
+                        z: 1
                         // Clear of the wire, which is wider than the rule it
                         // replaced and whose strands swing either side of
                         // their own centreline.
@@ -486,8 +514,10 @@ PanelWindow {
                             appIcon: toast.head ? toast.head.appIcon : ""
                             image: toast.head ? toast.head.image : ""
                             count: toast.modelData.items.length
-                            hintText: toast.packed
-                                ? (toast.modelData.open ? "collapse" : "expand") : ""
+                            // Every toast opens now, not only a pack, so
+                            // every toast says so. It is the only thing
+                            // announcing that the plate is clickable at all.
+                            hintText: toast.modelData.open ? "collapse" : "expand"
                             timeText: root.clock && toast.head
                                 ? root.clock.relative(toast.head.ts) : ""
                         }
@@ -504,6 +534,10 @@ PanelWindow {
                                 width: body.width
                                 uiScale: root.uiScale
                                 item: modelData
+                                // Open means READ IT: the whole body, wrapped,
+                                // instead of the single elided line a toast
+                                // shows while it is just announcing itself.
+                                expanded: toast.modelData.open
                                 // The head names the app and draws the icon
                                 // once, above the whole pack. They are all
                                 // from the same app - that is what packing is.
@@ -529,6 +563,59 @@ PanelWindow {
                                         target: entryRow; property: "opacity"
                                         to: 1; duration: 110
                                     }
+                                }
+                            }
+                        }
+                        // ---- the action, and the only button on a toast ----
+                        //
+                        // A click on the plate no longer fires anything: it
+                        // opens the toast, and opening it is how you find out
+                        // whether there is an action to fire in the first
+                        // place. So the action needs a target of its own, and
+                        // this is it - everywhere else on an open plate folds
+                        // it back.
+                        //
+                        // Invisible items take no space in a Column, so the
+                        // plate's height follows this appearing and
+                        // disappearing without anything else being told.
+                        Rectangle {
+                            id: actionPill
+                            visible: toast.modelData.open
+                                     && toast.actionText !== ""
+                            height: 24 * root.uiScale
+                            width: actionInk.implicitWidth + 24 * root.uiScale
+                            radius: height / 2
+                            // Urgency-coloured like the wire and the life
+                            // bar, so a critical toast's one button is not
+                            // the one thing on it painted in the calm
+                            // colour. Filled on hover, outlined at rest.
+                            color: actionArea.containsMouse
+                                   ? toast.actionColor : "@plateBg@"
+                            border.width: 1
+                            border.color: toast.actionColor
+
+                            Text {
+                                id: actionInk
+                                anchors.centerIn: parent
+                                text: toast.actionText
+                                color: actionArea.containsMouse
+                                       ? "@onAccentInk@" : toast.actionColor
+                                font.pixelSize: Math.round(11 * root.uiScale)
+                                font.weight: Font.DemiBold
+                            }
+
+                            MouseArea {
+                                id: actionArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                // The toast goes with it. Acting on a
+                                // notification is done with it, and a
+                                // Critical one never expires - without this
+                                // the plate would sit on top of whatever the
+                                // action just opened.
+                                onClicked: {
+                                    root.activated(toast.head);
+                                    root.retire(toast.modelData.id);
                                 }
                             }
                         }
@@ -637,14 +724,13 @@ PanelWindow {
                         hoverEnabled: true
 
                         property real pressX: 0
-                        property real pressY: 0
                         property bool moved: false
                         property real lastX: 0
                         property real lastT: 0
 
                         onPressed: mouse => {
                             toast.dragging = true;
-                            pressX = mouse.x; pressY = mouse.y; moved = false;
+                            pressX = mouse.x; moved = false;
                             lastX = mouse.x; lastT = Date.now();
                             toast.dragVel = 0;
                         }
@@ -690,30 +776,20 @@ PanelWindow {
 
                             if (moved) return;
 
-                            // ---- what a click means, in order ----
+                            // ---- what a click on the PLATE means ----
                             //
-                            // A collapsed pack EXPANDS, and that beats the
-                            // app action outright: the action belongs to one
-                            // notification and a pack is several, so firing
-                            // it would mean picking one of them for you.
-                            if (toast.packed && !toast.modelData.open) {
-                                root.toggle(toast.modelData.id);
-                                return;
-                            }
-                            // Open pack, pressed on its header: fold it back.
-                            if (toast.packed && toast.modelData.open
-                                && pressY <= root.headBand) {
-                                root.toggle(toast.modelData.id);
-                                return;
-                            }
-                            // Otherwise it is the action for this one - and
-                            // the toast goes with it. Acting on a
-                            // notification is done with it, and a Critical
-                            // one never expires, so without this a click
-                            // left it on screen on top of whatever the
-                            // action just opened.
-                            root.activated(toast.head);
-                            root.retire(toast.modelData.id);
+                            // One branch, both ways: closed opens, open
+                            // folds back. Nothing here fires an action any
+                            // more - a click used to, which meant the only
+                            // way to read a long notification was to risk
+                            // launching something, and the only way to see
+                            // what an action would do was to have already
+                            // done it. The action lives on its own button
+                            // inside the open plate, and that button's
+                            // MouseArea takes its own press (body is above
+                            // this area), so a press reaching here is
+                            // anywhere else by definition.
+                            root.toggle(toast.modelData.id);
                         }
                     }
                 }

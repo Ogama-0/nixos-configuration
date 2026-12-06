@@ -18,6 +18,10 @@ Scope {
         id: toasts
         uiScale: 1
         clock: clock
+        // Stands in for ControlPanel's action table: Syncthing gets a button
+        // on its open plate, Signal gets none. A pack would get none anyway -
+        // the action belongs to one notification and a pack is several.
+        actionLabel: r => r.appName === "Syncthing" ? "Open folder" : ""
         Component.onCompleted: {
             const now = Date.now();
             toasts.show({ appName: "Signal", summary: "Marie",
@@ -34,12 +38,11 @@ Scope {
             toasts.show({ appName: "Signal", summary: "Groupe projet",
                           body: "Reunion decalee",
                           appIcon: "", image: "", ts: now });
-            // Opened in place: a packed toast shows what its count hides
-            // without sending you to the centre. Found by app rather than
-            // by index - packing reorders nothing, so the Signal toast is
-            // not the first one.
-            for (const t of toasts.live)
-                if (t.app === "Signal") toasts.toggle(t.id);
+            // Both opened in place: a toast shows what it was eliding and
+            // what a count was hiding without sending you to the centre.
+            // The Syncthing one is open for its ACTION BUTTON, which only an
+            // open plate carries; the Signal pack for its three rows.
+            for (const t of toasts.live) toasts.toggle(t.id);
         }
     }
 }
