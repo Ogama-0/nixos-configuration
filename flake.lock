@@ -101,11 +101,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1796504901,
-        "narHash": "sha256-7sDdMQkPLZxKK5nicE6SdN9qaUNg6UXv+S+tX50imjQ=",
+        "lastModified": 1796551547,
+        "narHash": "sha256-S6f+w9fVAamqGWTlw98deAa3Ec+cl5Rya8IQNde4Nys=",
         "ref": "refs/heads/main",
-        "rev": "4df4a36cb4c10c24b69af3f7adb5a463c25b7804",
-        "revCount": 442,
+        "rev": "dd939e13b80889bf625d62783b209c2e291ec0dc",
+        "revCount": 443,
         "type": "git",
         "url": "ssh://git@github.com/Ogama-0/lsi-web-interface"
       },
