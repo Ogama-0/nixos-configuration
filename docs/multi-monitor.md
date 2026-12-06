@@ -52,6 +52,25 @@ laptop-only profile has to be last or it would always match.
 — but whatever it does is gone at the next hotplug, because kanshi reapplies.
 Settle on a layout there, then write it into the profile.
 
+### `swaymsg reload` wipes the layout
+
+Reloading sway re-runs the config, and because nothing in it describes the
+outputs, sway resets every head to its default: all of them in a row along the
+x axis in connection order. The AOC drops from *above* the laptop to its
+*left*. kanshi does not react - nothing was plugged or unplugged, so its
+matched profile has not changed - and the layout stays wrong until the next
+hotplug.
+
+The fix is to re-apply it by hand after any reload:
+
+```
+kanshictl reload
+```
+
+`$mod+Shift+r` does both (`swaymsg reload && kanshictl reload`), so the only
+way to hit this is reloading from a terminal. `systemctl --user restart kanshi`
+works too, and is what to reach for if kanshi itself is the thing you changed.
+
 ## The workspace strip, with two screens
 
 `LaserBar.workspacesFor()` returns **every** workspace with windows, on every
