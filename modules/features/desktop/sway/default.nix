@@ -300,7 +300,31 @@
                 "${modifier}+Shift+Return" = "exec zen-beta";
                 "${modifier}+Shift+o" = "exec reboot";
                 "${modifier}+Shift+p" = "exec shutdown -h now";
-                "${modifier}+Shift+r" = "exec swaymsg reload && kanshictl reload";
+                # Reload everything the session reads from this repo.
+                #
+                # kanshictl is chained because `swaymsg reload` re-runs a
+                # config that says nothing about outputs, so sway resets every
+                # head to its default row and kanshi does not react - nothing
+                # was plugged, so its matched profile has not changed. See
+                # docs/multi-monitor.md.
+                #
+                # The wallpaper sync hangs off a `;` and not a `&&` on
+                # purpose: it has nothing to do with the two reloads, and
+                # making it conditional on kanshictl succeeding would silently
+                # skip it on any machine where kanshi is not running. It is a
+                # oneshot, so this blocks until the sync finishes - a few
+                # seconds when there is nothing new, longer when there is.
+                #
+                # THE QUOTES ARE LOAD-BEARING. sway splits a command list on
+                # `;` before dispatching, and it does that even after `exec` -
+                # unquoted, the shell gets `swaymsg reload && kanshictl
+                # reload` and sway tries to run `systemctl` as one of its OWN
+                # commands, answering "Unknown/invalid command 'systemctl'"
+                # into the log where nobody looks. Quoting makes the whole
+                # line one argument, which sway hands to `sh -c` intact.
+                # (Verified with `swaymsg -t command` both ways.)
+                "${modifier}+Shift+r" =
+                  "exec 'swaymsg reload && kanshictl reload; systemctl --user start immich-wallpaper-sync'";
                 "${modifier}+${left}" = "focus left";
                 "${modifier}+${right}" = "focus right";
                 "${modifier}+${up}" = "focus up";

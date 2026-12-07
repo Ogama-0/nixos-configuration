@@ -67,9 +67,10 @@ The fix is to re-apply it by hand after any reload:
 kanshictl reload
 ```
 
-`$mod+Shift+r` does both (`swaymsg reload && kanshictl reload`), so the only
-way to hit this is reloading from a terminal. `systemctl --user restart kanshi`
-works too, and is what to reach for if kanshi itself is the thing you changed.
+`$mod+Shift+r` does both (and also kicks the wallpaper sync — see
+`docs/wallpaper-pool.md`), so the only way to hit this is reloading from a
+terminal. `systemctl --user restart kanshi` works too, and is what to reach
+for if kanshi itself is the thing you changed.
 
 ## The workspace strip, with two screens
 

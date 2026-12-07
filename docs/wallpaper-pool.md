@@ -118,6 +118,13 @@ journalctl --user -u immich-wallpaper-sync -n 50  # why not
 systemctl --user list-timers immich-wallpaper-sync
 ```
 
+`$mod+Shift+r` runs the first of those as its last step, after
+`swaymsg reload && kanshictl reload` — so the key that reloads the session
+also pulls anything new out of the albums without waiting for the six-hour
+timer. It is chained with `;` rather than `&&` so it still runs on a machine
+where kanshi is not up, and it *blocks* while the sync works, which is a few
+seconds with nothing new and longer with a fresh album.
+
 ## Things that are deliberate
 
 **Asset ID is the filename.** `<uuid>.jpg`, not the original name. That makes
