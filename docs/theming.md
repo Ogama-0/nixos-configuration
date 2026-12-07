@@ -39,15 +39,44 @@ to surprise you:
 - **`status`** → the oserv status widget's up/degraded/down/muted semantics.
   Deliberately *not* base16 slots: the two palettes disagree about where each
   hue lives, and several light slots fail their contrast floors outright.
+- **`accent`** → **the desktop's second colour, everywhere except the bar.**
+  The panel's zone dividers, the notification wire and the toasts, the
+  calendar's selected day, a toggle that is on, the messages you sent, the
+  clock's temperature. One value per variant, and `lib/qml-theme.nix` fans it
+  out to `@uiAccent@`, `@tempColor@`, `@msgAccent@` and `@accentLineColor@` —
+  so this is the single line that recolours the chrome.
+
+  Deliberately *not* a base16 slot, for the same reason `status` is not: the
+  accent is `base0D` in dark (`#008DF8`, the blue the mako border and vicinae
+  already use) and Horizon light puts a **crimson** at `base0D`. It is the one
+  slot whose hue flips between the variants, and red on a control reads as an
+  error rather than as chrome. Light instead takes `#0B3D91`, which is
+  `light.terminal.normal.blue` reused rather than invented — already measured
+  at 9.0:1 on the cream ground, and 8.1:1 on the composited sheet.
+
+  Note it is **dark where dark's is bright**, which is why `@onAccentInk@` is
+  `base00` in *both* variants: black on the bright blue, cream on the navy.
+
+- **`@greenColor@` (base0B) is the BAR, and only the bar.** The two beams, the
+  collision and the capsules. It is read straight from `ui` and does not come
+  through `accent`, so recolouring the desktop leaves the bar alone — which is
+  the point. Do not reach for it in a panel or a notification; use
+  `@uiAccent@`.
+
 - **`accentLine`** → the accent drawn as a **stroke** rather than a fill: the
   notification wire, the toast's life bar, the centre's group edge, the
   SwayOSD level. Reaches QML as `@accentLineColor@` and GTK via
-  `swayosd-style.nix`. It exists because thin-line contrast is a different
-  measurement from filled-badge contrast, and light fails the first: base0B
-  there is `#94E1B0`, which is fine behind dark ink on a badge and is
-  **1.24:1** as a 3px line on the sheet. The wire and the life bar were
-  painted correctly and could not be seen. `@greenColor@` (base0B) is still
-  the right token for a *fill* — use that for badges, this for strokes.
+  `swayosd-style.nix`. **Equal to `accent` in both variants now**, and kept as
+  its own name because its consumers are named for it.
+
+  It was a genuinely different value while the accent was green, and that is
+  worth knowing before you collapse it: thin-line contrast is a different
+  measurement from filled-badge contrast, and light failed the first. base0B
+  there is `#94E1B0`, fine behind dark ink on a badge and **1.24:1** as a 3px
+  line on the sheet — the wire and the life bar were painted correctly and
+  could not be seen. Blue clears the 3:1 stroke floor in both variants
+  (5.8:1 dark, 8.1:1 light), so the split is no longer needed. Reintroduce it
+  the moment the accent becomes a colour that cannot do both.
 
   The light value is measured against `#F0E4E1`, the composited sheet. If you
   change `base00` or the `@sheetBg@` alpha, this is one of the numbers that

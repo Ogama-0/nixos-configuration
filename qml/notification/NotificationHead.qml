@@ -104,7 +104,7 @@ Item {
         width: countText.implicitWidth + 10 * root.uiScale
         height: countText.implicitHeight + 2 * root.uiScale
         radius: height / 2
-        color: "@greenColor@"
+        color: "@uiAccent@"
 
         Text {
             id: countText

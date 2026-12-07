@@ -913,7 +913,7 @@ Scope {
                         width: 3 * panel.uiScale
                         height: parent.height
                         x: wipe.x * panel.uiScale
-                        color: "@greenColor@"
+                        color: "@uiAccent@"
                         opacity: wipe.alpha
                     }
 

@@ -29,7 +29,7 @@ Item {
         radius: 14 * root.uiScale
         color: root.isAction
             ? "transparent"
-            : root.active ? "@greenColor@" : "@plateBg@"
+            : root.active ? "@uiAccent@" : "@plateBg@"
         border.width: root.isAction ? 1 : 0
         border.color: "@glassBorder@"
 

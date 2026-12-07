@@ -35,6 +35,9 @@ in
         let
           qmlTheme = import ../../../lib/qml-theme.nix;
           palettes = import ../../../lib/theme-colors.nix;
+          # theme-colors.nix is only the base16 `ui` slots with the `#` stripped;
+          # the accent lives beside them and is not one of those slots.
+          fullPalette = import ../../../lib/palette.nix;
 
           # Instrumentation for the greeter, which can log nowhere else: it is
           # a Wayland surface owned by a user with no home directory, started
@@ -86,6 +89,11 @@ in
                 colors = palettes.${variant};
                 laserColor = if variant == "light" then "#FFFFFF" else "#000000";
                 lockscreenImage = "${image}";
+                # Passed, not defaulted. qml-theme.nix defaults the accent to
+                # base0D, which IS the blue in dark but a crimson in light -
+                # and the light greeter is the one surface that would show
+                # that. See the `accent` blocks in lib/palette.nix.
+                accent = "#FF" + builtins.substring 1 6 fullPalette.${variant}.accent;
                 inherit systemctlBin;
                 corptaFontPath = "${corptaFont}";
               } (builtins.readFile path)

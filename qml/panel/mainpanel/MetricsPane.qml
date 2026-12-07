@@ -60,7 +60,7 @@ Item {
                         height: parent.height
                         radius: parent.radius
                         color: modelData.value >= root.warnAt
-                            ? "@degradedColor@" : "@greenColor@"
+                            ? "@degradedColor@" : "@uiAccent@"
                         visible: known
                     }
                 }

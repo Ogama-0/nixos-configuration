@@ -178,7 +178,7 @@ Item {
                 // @accentLineColor@, like the toast's wire: this is 2px of
                 // accent on a plate, which is the case light's base0B
                 // cannot carry (1.2:1 on this ground). The count badge
-                // inside the head below stays @greenColor@ - a fill with
+                // inside the head below stays @uiAccent@ - a fill with
                 // dark ink on it reads either way.
                 Rectangle {
                     width: 2 * root.uiScale
@@ -282,8 +282,8 @@ Item {
                             }
 
                             // Selection marks the ROW, because that is what
-                            // is selected. Outlining the whole group put a
-                            // green rectangle around the green edge it
+                            // is selected. Outlining the whole group put an
+                            // accent rectangle around the accent edge it
                             // already had and read as a rendering fault.
                             Rectangle {
                                 visible: root.isSelected(modelData.uid)

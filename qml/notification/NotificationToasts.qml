@@ -92,10 +92,10 @@ PanelWindow {
         return urgency !== NotificationUrgency.Critical;
     }
 
-    // @accentLineColor@ and NOT @greenColor@.
+    // @accentLineColor@ and NOT @uiAccent@.
     //
     // The two are the same colour in dark and deliberately are not in light.
-    // @greenColor@ is base0B, which light puts at #94E1B0 - a pale mint that
+    // @uiAccent@ is base0B, which light puts at #94E1B0 - a pale mint that
     // is fine as a filled count badge with dark ink on it and measures
     // 1.24:1 as a stroke on this plate. The wire and the life bar were being
     // drawn correctly and could not be seen. @downColor@ and @mutedColor@
@@ -622,7 +622,7 @@ PanelWindow {
                     }
 
                     // How long it has left, lying along the bottom edge in
-                    // the same green - the wire laid down. It is the only
+                    // the same accent - the wire laid down. It is the only
                     // answer to "is this about to vanish?" that does not
                     // require guessing.
                     Rectangle {

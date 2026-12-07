@@ -163,37 +163,30 @@ in
               msgHues = builtins.concatStringsSep "," (map opaque slots);
             };
 
-          # The outgoing bubble, and the ink on it. base0D is the slot the bar already
-          # treats as THE UI accent; base0B (@greenColor@) is this panel's "a thing is
-          # on" colour and would make every message you sent read as a status light.
+          # THE accent for everything that is not the bar, per variant. One value,
+          # and lib/qml-theme.nix fans it out to @uiAccent@, @tempColor@,
+          # @msgAccent@ and @accentLineColor@ - so this is the single line that
+          # decides the desktop's second colour.
           #
-          # In light that lands on #DA103F, a crimson rather than a blue. That is
-          # Horizon light, not a mistake - the palette is not a recolour of the dark
-          # set and no single slot means "blue" in both.
-          msgAccentFor =
-            variant:
-            let
-              c = allColors.${variant};
-            in
-            {
-              msgAccent = "#FF" + c.base0D;
-              msgAccentInk = if variant == "light" then "#FF" + c.base07 else "#FF" + c.base00;
-            };
+          # Read from palette.nix rather than from a base16 slot, because no one
+          # slot means this in both variants: base0D is the blue in dark and a
+          # crimson in light. See the `accent` blocks there.
+          accentFor = variant: "#FF" + builtins.substring 1 6 palette.${variant}.accent;
 
-          # The accent as a STROKE. @greenColor@ (base0B) stays the fill - a count
-          # badge is dark ink on green and reads in both variants - but a 3px line of
-          # light's base0B on the cream sheet measures 1.24:1 and is simply not there.
-          # The per-variant values are measured in lib/palette.nix.
+          # Equal to accentFor now; kept because its consumers are named for it and
+          # because the two were different values while the accent was green, which
+          # measured 1.24:1 as a 3px line on the cream sheet. See lib/palette.nix.
           accentLineFor = variant: "#FF" + builtins.substring 1 6 palette.${variant}.accentLine;
 
-          # Ink on an accent (base0B) fill: base00 in dark, base07 in light. Light's
-          # base00 is the cream ground, so an icon in it would vanish into the green.
-          onAccentInkFor =
-            variant:
-            let
-              c = allColors.${variant};
-            in
-            if variant == "light" then "#FF${c.base07}" else "#FF${c.base00}";
+          # Ink ON an accent fill: base00 in BOTH variants, which only looks like a
+          # simplification. Dark's accent is a bright blue and wants black on it;
+          # light's is a deep navy and wants the cream ground on it - and base00 is
+          # black in one palette and cream in the other.
+          #
+          # This was base07 in light when the accent was base0B, a pale mint that
+          # needed near-black ink. Against the navy, near-black is near-invisible,
+          # so it moved when the accent did.
+          onAccentInkFor = variant: "#FF${allColors.${variant}.base00}";
 
           # Built from the profile so the tailnet hostnames are never hardcoded in QML.
           #
@@ -250,6 +243,9 @@ in
                 # so a rename would fail silently in the permissive direction.
                 idleInhibitFlag = config.ogama.desktop.swayIdle.inhibitFlagName;
                 lockscreenImage = "${config.home.homeDirectory}/nixos-configuration/assets/lockscreen/nausicaa.png";
+                # The one line that decides the desktop's second colour. qml-theme.nix
+                # derives @uiAccent@, @tempColor@ and @msgAccent@ from it.
+                accent = accentFor variant;
                 onAccentInk = onAccentInkFor variant;
                 accentLineColor = accentLineFor variant;
                 whereAmIBin = "${pkgs.geoclue2}/libexec/geoclue-2.0/demos/where-am-i";
@@ -269,7 +265,6 @@ in
               // statusColorsFor variant
               // capsuleColorsFor variant
               // msgHuesFor variant
-              // msgAccentFor variant
             );
 
           themedQmlFile = variant: path: {

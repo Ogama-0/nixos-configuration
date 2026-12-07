@@ -446,7 +446,7 @@ Scope {
                         // red already means rejection on this surface, and a
                         // selected username is not an error.
                         selectionColor: "transparent"
-                        selectedTextColor: "@greenColor@"
+                        selectedTextColor: "@uiAccent@"
 
                         cursorVisible: false
                         // Qt's TextInput forces cursorVisible back to true
@@ -590,7 +590,7 @@ Scope {
                                     // own, so this recolor is the whole
                                     // selection signal.
                                     color: passwordField.selectedText.length > 0
-                                        ? "@greenColor@"
+                                        ? "@uiAccent@"
                                         : "#FFFFFFFF"
                                     opacity: 0
                                     y: -12

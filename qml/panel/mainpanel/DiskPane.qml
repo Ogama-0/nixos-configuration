@@ -56,7 +56,7 @@ Item {
                     y: parent.height - height
                     radius: parent.radius
                     color: modelData.usedFraction * 100 >= root.warnAt
-                        ? "@degradedColor@" : "@greenColor@"
+                        ? "@degradedColor@" : "@uiAccent@"
                 }
             }
         }

@@ -119,7 +119,7 @@ Item {
             radius: height / 2
             color: root.onToday ? "transparent" : "@plateBg@"
             border.width: root.onToday ? 0 : 1
-            border.color: todayArea.containsMouse ? "@greenColor@" : "@glassBorder@"
+            border.color: todayArea.containsMouse ? "@uiAccent@" : "@glassBorder@"
 
             Text {
                 id: todayText
@@ -204,7 +204,7 @@ Item {
                                     38 * root.uiScale)
                     height: width
                     radius: 9 * root.uiScale
-                    color: modelData.isSelected ? "@greenColor@"
+                    color: modelData.isSelected ? "@uiAccent@"
                          : dayArea.containsMouse ? "@plateBg@" : "transparent"
                 }
 
@@ -213,7 +213,7 @@ Item {
                     text: modelData.day
                     color: modelData.isSelected ? "@onAccentInk@"
                          : !modelData.inMonth ? "@mutedColor@"
-                         : modelData.isToday ? "@greenColor@" : "@clockColor@"
+                         : modelData.isToday ? "@uiAccent@" : "@clockColor@"
                     font.pixelSize: Math.round(15.5 * root.uiScale)
                     font.weight: modelData.isToday || modelData.isSelected
                         ? Font.DemiBold : Font.Normal
@@ -259,7 +259,7 @@ Item {
         y: grid.y + grid.height + 16 * root.uiScale
         width: root.width
         height: 1
-        color: "@greenColor@"
+        color: "@uiAccent@"
         opacity: 0.45
     }
 
@@ -296,7 +296,7 @@ Item {
                     width: 2 * root.uiScale
                     height: parent.height - 2 * root.uiScale
                     radius: width
-                    color: "@greenColor@"
+                    color: "@uiAccent@"
                 }
 
                 Text {

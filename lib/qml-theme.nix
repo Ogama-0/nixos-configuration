@@ -11,6 +11,26 @@
   lockscreenImage,
   systemctlBin,
   corptaFontPath,
+  # THE accent, and the one knob a caller needs to turn to recolour every
+  # surface but the bar: @uiAccent@, @tempColor@, @msgAccent@ and
+  # @accentLineColor@ all default to it, so passing this one value moves the
+  # panel's dividers, the notification wire, the toasts, the calendar and the
+  # messages together.
+  #
+  # Defaulted to base0D because that is what it IS in dark, and because the
+  # greeter and the lock variants then need to pass nothing. The quickshell
+  # module passes a polarity-correct value from lib/palette.nix: light's
+  # base0D is a crimson, so the default is wrong for exactly one caller and
+  # that caller overrides it.
+  accent ? "#FF${colors.base0D}",
+  # The accent as a plain fill - what @greenColor@ used to be for everything
+  # that is not the bar. Named for its role and not its hue, which is the
+  # lesson @greenColor@ taught: a token called "green" cannot change colour.
+  uiAccent ? accent,
+  # The desktop clock's temperature, the calendar's today ring, the music
+  # card's progress. base0D in dark, which is the accent; the parameter
+  # exists so light does not inherit base0D's crimson there.
+  tempColor ? accent,
   # Status-widget tokens. Defaulted so greetd.nix and the lockVariant helper,
   # which never render StatusPanel.qml, do not have to pass them - a required
   # argument here would break both callers. The colour defaults are the Horizon
@@ -76,34 +96,37 @@
       colors.base0F
     ]
   ),
-  # The outgoing bubble. base0D, the slot the bar already treats as THE UI
-  # accent - not @greenColor@ (base0B), which is this panel's "a thing is on"
-  # colour and would make every message you sent read as a status light.
-  #
-  # Its ink is base00 in dark but base07 in light, for the same reason
-  # onAccentInk is: light's base00 IS the cream ground.
   # Messages' store. Mutable state, so it lives in ~/.local/state and not the
   # store; what is declarative is the shape of it - the name, how much a page
   # is, and how long a conversation keeps its bodies after you last opened it.
   msgDbName ? "quickshell-messages",
   msgPageSize ? 30,
   msgRetentionDays ? 30,
-  msgAccent ? "#FF${colors.base0D}",
-  msgAccentInk ? "#FF${colors.base00}",
-  # Ink on an accent fill. Not derivable from `colors` alone: it is base00 in
-  # dark but base07 in light, because light's base00 IS the cream ground and
-  # an icon painted in it would disappear into the fill. Same reason
-  # capsuleFill/capsuleInk are passed per variant rather than computed here.
-  onAccentInk ? "#FF${colors.base00}",
-  # The accent as a STROKE, where @greenColor@ is the accent as a fill. Not
-  # one base16 slot for the same reason onAccentInk is not: light's base0B is
-  # a pale mint that measures 1.24:1 against the sheet, so the notification
-  # wire and the toast's life bar were painted and invisible. The measured
-  # per-variant values live in lib/palette.nix under `<mode>.accentLine`.
+  # The outgoing bubble, and the same accent as everything else now. It was
+  # already base0D while the rest of the panel was green, on the argument
+  # that a green bubble would make every message you sent read as a status
+  # light; the rest of the panel has since come to it rather than the other
+  # way round.
+  msgAccent ? accent,
+  msgAccentInk ? onAccentInk,
+  # Ink on an accent fill. base00 in BOTH variants, which is not the symmetry
+  # it looks like: dark's accent is a bright blue wanting black on it, and
+  # light's is a deep navy wanting the cream ground on it. The two grounds
+  # happen to be the two inks.
   #
-  # Defaulted to base0B so the greeter and the lock variants, which draw no
-  # wire, need no change.
-  accentLineColor ? "#FF${colors.base0B}",
+  # It was base07 in light while the accent was a pale mint - near-black on
+  # pale green. Against the navy that is near-black on near-black, so this
+  # moved when the accent did. Still passed per variant rather than computed,
+  # for the same reason capsuleFill/capsuleInk are.
+  onAccentInk ? "#FF${colors.base00}",
+  # The accent as a STROKE. Equal to `accent` now and kept as its own
+  # parameter because its consumers (the notification wire, the toast's life
+  # bar, the SwayOSD level) are named for it and because the two were
+  # genuinely different values until recently: a 3px line of light's base0B
+  # measured 1.24:1 on the sheet and was invisible, so light carried a
+  # darkened green of its own. Blue clears the 3:1 stroke floor in both
+  # variants, so the split is gone - see lib/palette.nix.
+  accentLineColor ? accent,
   # geoclue's own CLI. PATH is not dependable inside the systemd user
   # service, which is why @systemctlBin@ exists too.
   whereAmIBin ? "where-am-i",
@@ -139,6 +162,7 @@ builtins.replaceStrings
     "@lockscreenImage@"
     "@laserColor@"
     "@greenColor@"
+    "@uiAccent@"
     "@accentLineColor@"
     "@redColor@"
     "@glassBg@"
@@ -185,12 +209,13 @@ builtins.replaceStrings
     "#FF${colors.base05}"
     "#CC${colors.base04}"
     "#22${colors.base03}"
-    "#FF${colors.base0D}"
+    tempColor
     "#FF${colors.base00}"
     systemctlBin
     lockscreenImage
     laserColor
     "#FF${colors.base0B}"
+    uiAccent
     accentLineColor
     "#FF${colors.base08}"
     "#66${colors.base00}"

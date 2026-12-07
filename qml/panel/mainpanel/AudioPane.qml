@@ -69,7 +69,7 @@ Item {
             width: parent.width * Math.max(0, Math.min(100, root.volumePct)) / 100
             height: parent.height
             radius: parent.radius
-            color: root.muted ? "@mutedColor@" : "@greenColor@"
+            color: root.muted ? "@mutedColor@" : "@uiAccent@"
         }
 
         MouseArea {

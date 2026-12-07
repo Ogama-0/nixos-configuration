@@ -1,13 +1,16 @@
 import QtQuick
 import QtQuick.Shapes
 
-// The laser bar's wire, running down the edge of a notification.
+// A wire running down the edge of a notification.
 //
 // This is BeamSide.qml's strand maths unchanged in shape - sine strands,
 // each with its own phase offset, speed and amplitude, a soft wide pass under
 // a crisp thin one, over a near-straight bright core - turned on its side and
 // scaled to a plate instead of a screen. The flat 2px rule it replaces said
-// "accent colour"; this says "the bar did that".
+// "accent colour"; this says the shell drew it.
+//
+// It borrows the bar's GEOMETRY and not its colour: the strands are the
+// bar's, @uiAccent@ is not. Green stops at the bar.
 //
 // `reveal` is the travelling tip. Amplitude ramps to zero at the leading end
 // exactly as the bar's does, which is the detail that stops the wire arriving
@@ -17,7 +20,7 @@ Item {
     id: root
 
     property real uiScale: 1
-    property color wireColor: "@greenColor@"
+    property color wireColor: "@uiAccent@"
     // 0..1 of the height. See above - this is the arrival, not a clip.
     property real reveal: 1
     // Gated: this drives a repeating timer. Bound to the toast's own

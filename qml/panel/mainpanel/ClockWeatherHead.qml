@@ -49,7 +49,7 @@ Item {
         name: root.ok ? "sun" : "bell-off"
         visible: root.ok
         uiScale: root.uiScale * 1.25
-        color: "@greenColor@"
+        color: "@uiAccent@"
         x: temp.x - width - 11 * root.uiScale
         y: 2 * root.uiScale
     }

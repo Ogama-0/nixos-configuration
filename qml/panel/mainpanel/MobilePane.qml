@@ -61,7 +61,7 @@ Item {
             id: phoneIcon
             name: "phone"
             uiScale: root.uiScale * 0.85
-            color: "@greenColor@"
+            color: "@uiAccent@"
             y: 0
         }
 
@@ -107,7 +107,7 @@ Item {
                         y: parent.height - height
                         radius: 1
                         color: root.device && root.device.signal > index
-                            ? "@greenColor@" : "@plateBg@"
+                            ? "@uiAccent@" : "@plateBg@"
                     }
                 }
             }
@@ -146,7 +146,7 @@ Item {
                     radius: parent.radius
                     color: root.device && root.device.charge <= root.lowAt
                         && !root.device.charging
-                        ? "@degradedColor@" : "@greenColor@"
+                        ? "@degradedColor@" : "@uiAccent@"
                 }
             }
         }

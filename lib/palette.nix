@@ -10,10 +10,18 @@
 #               the terminal's own ANSI colours. helix is the exception: it
 #               uses real themes instead, see lib/helix-auto-theme.nix
 #   status   -> the oserv status widget, via the quickshell module
+#   accent   -> THE second colour of the desktop, everywhere but the laser
+#               bar: the panel's dividers, the notification wire and toasts,
+#               the calendar's selected day, a toggle that is on. Reaches
+#               the QML as @uiAccent@ (and @tempColor@ and @msgAccent@, which
+#               are the same value under older names). The BAR is the one
+#               surface that does not take it - it stays green, via
+#               @greenColor@ (base0B) read straight from `ui`
 #   accentLine -> the accent drawn as a STROKE rather than a fill: the
 #               notification wire, the toast's life bar, the SwayOSD level.
-#               A separate value because thin-line contrast is a different
-#               measurement from filled-badge contrast - see the blocks below
+#               Equal to `accent` in both variants now; it was a separate
+#               value back when the accent was green, which failed as a
+#               thin line on cream - see the light block
 #   both     -> zellij, via lib/zellij-theme.nix - it needs its own
 #               themes because it paints its chrome in true colour instead of
 #               the terminal's ANSI slots, and it takes the ground from `ui`
@@ -33,7 +41,7 @@
 # Not covered here: the swaylock module keeps its own hardcoded colours and
 # does not switch with darkman.
 {
-  dark = {
+  dark = rec {
     # NOT Horizon. This is the hand-picked terminal palette promoted to the
     # system dark theme: pure black ground, warm off-white text, vivid accents.
     # base03/base04/base06 are derived (ANSI-16 has no greyscale ramp), and
@@ -99,18 +107,34 @@
       muted = "#B5B0AA"; # 8.1:1
     };
 
-    # The accent as a THIN LINE, which is not the same question as the accent
-    # as a fill. base0B (@greenColor@) is the desktop's "a thing is on"
-    # colour and is right for a filled badge - dark ink on green reads in
-    # both variants. Drawn as a 3px stroke on a plate it is a different
-    # measurement, and light fails it outright: see the light block.
+    # THE second colour of the desktop - everywhere EXCEPT the laser bar.
     #
-    # Read by the notification wire, the toast's life bar and the SwayOSD
-    # level - everything that paints the accent a few pixels wide.
-    accentLine = "#27D796"; # base0B; 9.2:1 on the dark sheet
+    # The bar keeps green, and it is the only thing that does: the two beams,
+    # the collision and the capsules are where green still means something,
+    # and they read @greenColor@ (base0B) directly rather than going through
+    # here. Everything the bar feeds takes this instead - the panel's zone
+    # dividers, the notification wire, the toast's life bar, the calendar's
+    # selected day, a toggle that is on.
+    #
+    # base0D, which lib/theme-colors.nix already calls THE UI ACCENT: it is
+    # what the mako border, vicinae and the desktop clock's temperature are
+    # painted in already, so this makes the chrome agree with them instead of
+    # introducing a fourth colour.
+    accent = "#008DF8"; # base0D; 5.8:1 on the dark sheet
+
+    # The accent as a THIN LINE.
+    #
+    # This used to be a DIFFERENT value from the fill, because green needed
+    # it to be: base0B drawn as a 3px stroke measures 1.24:1 on the light
+    # sheet and simply was not there, so light had its own darkened green
+    # while dark kept base0B. Blue needs no such split - 5.8:1 here and 8.1:1
+    # in light both clear the 3:1 a non-text affordance needs - so the two
+    # coincide now, and this name survives only because its consumers use it:
+    # the notification wire, the toast's life bar and the SwayOSD level.
+    accentLine = accent;
   };
 
-  light = {
+  light = rec {
     # Horizon light, hand-transcribed from pkgs.base16-schemes' horizon-light.yaml.
     ui = {
       base00 = "#FDF0ED";
@@ -179,16 +203,26 @@
       # at the 80% alpha the widget applies
     };
 
-    # Measured against the composited light sheet (#F0E4E1, which is base00
-    # at the 95% @sheetBg@ alpha) - the same ground the notification plate
-    # and the SwayOSD pill both are.
+    # Light's half of dark.accent, and deliberately NOT the same base16 slot.
     #
-    # base0B is #94E1B0, a pale mint, and it measures 1.24:1 there: the
-    # notification wire and the life bar were drawn and simply could not be
-    # seen. (Measured off a LASERBAR_VARIANT=light render of
-    # tests/laserbar/panel-toasts.qml, not estimated.) Darkened to clear the
-    # 3:1 floor a non-text affordance needs, the same way `degraded` above
-    # is a darkened base09.
-    accentLine = "#1B9160"; # base0B is 1.24:1 as a stroke; this is 3.2:1
+    # base0D is the slot that carries the accent in dark, but Horizon light
+    # puts a crimson there (#DA103F). It is the one slot whose HUE flips
+    # between the variants, so "the accent is base0D" would paint the panel
+    # blue on one theme and red on the other - and red on a control reads as
+    # an error rather than as chrome. Same class of problem as `degraded`
+    # and the old accentLine above it.
+    #
+    # Not invented either: this is light.terminal.normal.blue, already
+    # measured at 9.0:1 against the cream background for the terminal, and
+    # reused here. Against the composited light sheet (#F0E4E1, which is
+    # base00 at the 95% @sheetBg@ alpha - the same ground the notification
+    # plate and the SwayOSD pill are) it measures 8.1:1.
+    #
+    # Note it is DARK where dark.accent is BRIGHT. That is why @onAccentInk@
+    # is base00 in BOTH variants now: cream on this, black on the dark one.
+    # It used to be base07 here, which was right for a pale mint fill and is
+    # near-black on near-black against this.
+    accent = "#0B3D91"; # 8.1:1 on the light sheet
+    accentLine = accent;
   };
 }
