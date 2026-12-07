@@ -10,6 +10,51 @@ flake. It is now a mirror of three Immich albums on `oserv`, kept locally by a
 user timer. Adding a wallpaper is adding a photo to an album in the Immich web
 UI — no commit, no rebuild, no binary in git history.
 
+## The picker
+
+`Super+w` opens a **deck**: the pool fanned across the bottom of the screen,
+nine or so images deep, each tucked behind its inner neighbour, with the
+candidate drawn full bleed above it. The point of the full-bleed copy is that
+a wallpaper cannot be judged at thumbnail size — these are photographs, and at
+200×130 every sunset is the same sunset.
+
+| Key | What it does |
+|---|---|
+| `←` `→` (or `↑` `↓`) | move the cursor; wraps at both ends |
+| `Tab` / `Shift+Tab` | the same, forwards and back |
+| `Home` / `End` | first / last image in the pool |
+| `Enter`, or a click on any card | keep what is on screen and close |
+| `Esc` | close and change nothing |
+| click anywhere else | same as `Enter` |
+
+Things that are deliberate:
+
+- **Browsing is not changing.** The picker draws its own copy of the
+  candidate and never touches the desktop until you commit, so `Esc` is just
+  closing a window — there is nothing to wind back, and a shell that died
+  mid-pick cannot leave the wrong wallpaper up. The flip side is that
+  clicking away **keeps** the pick rather than reverting it: by then you have
+  been looking at the result full size for as long as you liked.
+- **The commit does not transition.** You have already seen the image, so the
+  background is swapped straight to it. Running the 1200 ms transition on
+  commit instead flashes the *old* wallpaper the moment the picker closes and
+  then crossfades away from it, which reads as the pick having failed.
+- **The crossfade between candidates is a plain fade**, where the ambient
+  change picks randomly between fade, wipe and iris. Those are right once
+  every ten minutes and wrong on every keypress.
+- **The ten-minute re-roll is suspended while the picker is open**, or it
+  would swap the desktop out from under a deck whose cursor is elsewhere.
+- **Only the neighbourhood is decoded.** Cards more than ~6 from the cursor
+  have no `source` at all, and the rest decode at the size they are drawn.
+  A pool of fifty 4K images decoded on open would stall the compositor.
+- **The counter is the only orientation available.** The sync names files
+  `<uuid>.jpg`, so there is no title to show; the badge beside it is the album
+  the image came from, read back off its directory.
+
+There is no line, rail or beam under the deck, and that is a decision rather
+than an omission — three versions had one and each was a liability. See the
+header comment in `qml/desktopwidgets/Wallpaper.qml`.
+
 ## The shape of it
 
 ```

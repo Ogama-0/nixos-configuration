@@ -147,8 +147,8 @@ re-resolves it for free.
   layer surface. Everything the image needs — `pathA`/`pathB`, the transition
   type, the picker's choice — lives on the `Scope` above the `Variants`, so the
   copies stay in step by property binding: same image, same wipe, same moment.
-  Its *picker* does not replicate: it is a modal grid that takes keyboard
-  focus, and two of them would fight over it.
+  Its *picker* does not replicate: it takes keyboard focus exclusively, and
+  two of them would fight over it.
 - `Lock` covers every output, because `WlSessionLock` is per-output by protocol
   and a lock that missed a screen would not be a lock.
 
