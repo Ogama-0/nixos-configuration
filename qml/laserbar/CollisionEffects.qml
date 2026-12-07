@@ -109,9 +109,28 @@ Item {
         }
     }
 
+    // Gated on `active`, and this is the single most expensive line on the
+    // bar to get wrong.
+    //
+    // A running ParticleSystem advances its simulation EVERY FRAME whether or
+    // not an Emitter is emitting - `enabled: root.collided` below stops
+    // particles being born, not the system from ticking. The bar is a
+    // momentary surface that spends virtually all of its life hidden, so
+    // `running: true` kept its window permanently dirty and the compositor
+    // repainting it at the output's full refresh rate, forever.
+    //
+    // Measured on the real tree, bar alone, nested at 2880x1800: 77% of a
+    // core at idle with `true`, 0% with this. At 120Hz it was over a core and
+    // a half, and the first symptom was the WALLPAPER - its 1200ms transition
+    // is the only other thing that wants the GPU, and it ran at about 1fps
+    // because the bar had already taken the frame budget while invisible.
+    //
+    // Stopping the system destroys the particles in flight, which is exactly
+    // right here: they only exist for 400ms after a collision that cannot be
+    // seen once the bar is down.
     ParticleSystem {
         id: clashSystem
-        running: true
+        running: root.active
     }
 
     Emitter {
