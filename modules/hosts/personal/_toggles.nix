@@ -52,32 +52,16 @@
   };
 
   ogama.desktop = {
-    # The compositor. Turning it on brings the whole rig with it: sway-effects,
-    # sway-idle, laserbar, gammastep, vicinae and swaylock each default to this
-    # flag, so dropping any one of them is one `false` rather than an edit to an
-    # imports list.
     sway.enable = true;
-
     alacritty.enable = true;
+    luciole.enable = true;
     darkman.enable = true;
     firefox.enable = true;
     font.enable = true;
     gtk.enable = true;
     thunderbird.enable = true;
-
-    # Automatic output layout on hotplug. The profiles - which is to say
-    # where the external screen sits - are in
-    # modules/features/desktop/kanshi.nix.
     kanshi.enable = true;
-
-    # The built-in panel. Everything but the wallpaper and the lock surface
-    # lives here, so plugging a monitor in does not duplicate the bar, the
-    # clock, the music card or the toasts onto it.
     laserbar.primaryOutput = "eDP-1";
-
-    # The wallpaper pool comes from three Immich albums on oserv, mirrored into
-    # ~/.local/share/wallpapers by a user timer, rather than from files
-    # committed into assets/wallpaper/. Album names are the module's defaults.
     immichWallpaper.enable = true;
   };
 }

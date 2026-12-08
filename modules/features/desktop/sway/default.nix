@@ -444,7 +444,8 @@
                 "${modifier}+Ctrl+Escape" = "exec sleep 0.3 && swaylock -C ~/.config/swaylock/config";
                 "${modifier}+Shift+z" = "exec quickshell ipc -c widgets call panel clearNotifications";
                 # "${modifier}+Shift+d" = "exec vesktop";
-                "${modifier}+space" = "exec nautilus";
+                # "${modifier}+space" = "exec nautilus";
+                "${modifier}+space" = "exec luciole";
                 "${modifier}+Shift+s" = "exec spotify";
                 "${modifier}+Shift+b" = "exec blueman-manager";
                 "${modifier}+Shift+a" = "exec pavucontrol";

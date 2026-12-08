@@ -26,6 +26,9 @@
     flake-parts.url = "github:hercules-ci/flake-parts";
     flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
 
+    luciole.url = "github:noctalia-dev/luciole";
+    luciole.inputs.home-manager.follows = "home-manager";
+
     import-tree.url = "github:vic/import-tree";
 
     sops-nix.url = "github:Mic92/sops-nix";
