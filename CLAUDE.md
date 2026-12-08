@@ -110,6 +110,8 @@ qml/common/                   used by two or more features - PanelBeam, PanelIco
 qml/laserbar/                 the momentary bar and its widgets
 qml/desktopwidgets/           the always-on desktop surfaces: wallpaper, clock,
                               music card, calendar card, server status
+qml/standby/                  the ambient now-playing screen swayidle puts up
+                              after 30s idle while music is playing
 qml/lockscreen/               LockDark/LockLight - two designs, one Lock.qml
 qml/notification/             the freedesktop notification server, the centre,
                               the toasts and BeamWire (the bar's wire, at
@@ -142,5 +144,11 @@ qml/greeter/                  the greetd surfaces - NOT part of the walk
 `docs/multi-monitor.md` before touching output layout or which screen a surface lands on — kanshi owns the layout, `ogama.desktop.laserbar.primaryOutput` owns the rest, and the wallpaper and the lock surface are the two deliberate exceptions.
 
 `docs/wallpaper-pool.md` before touching the wallpaper - the pool is a mirror of three Immich albums on `oserv` kept by a user timer, not files in `assets/wallpaper/`, and the seam between the two is one option (`ogama.desktop.laserbar.wallpaperRoots`).
+
+`docs/standby-screen.md` before touching the idle screen, the album-art
+palette or the swayidle timeouts - it holds no keyboard focus (an exclusive
+layer surface stops sway dispatching its own bindings, which costs you the
+volume keys), so its transport lives in `modes.standby` and its dismissal is
+split between swayidle's resume and that mode's key table.
 
 `docs/calendar-stack.md`, `docs/greeter.md`, `docs/status-widget.md`, `docs/notifications.md` and `docs/messages-panel.md` cover those five subsystems' own setup and gotchas. The last of those is also where the KDE Connect SMS surface is written down (with `docs/kdeconnect-sms-payload.md`), and it is the only part of the panel that takes keyboard focus - read its focus section before touching `modes.panel`. `docs/superpowers/{specs,plans}/` holds per-feature design specs and implementation plans, dated and one topic per file.

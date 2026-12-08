@@ -30,6 +30,12 @@ Item {
     width: 24 * uiScale
     height: 24 * uiScale
 
+    // The cloud every weather glyph is built on. Left lobe, top lobe,
+    // right lobe, flat base - one closed outline, so it strokes as a
+    // single edge rather than as three overlapping circles.
+    readonly property string cloudPath:
+        "M -7 2 C -11 2 -11 -3.5 -6.5 -4 C -6 -9 2 -10 3.5 -5 C 8 -5.5 9 2 5 2 Z"
+
     readonly property var art: {
         switch (name) {
         case "bell":
@@ -77,6 +83,42 @@ Item {
                          "M 0 -10 L 0 -7 M 0 7 L 0 10 M -10 0 L -7 0 M 7 0 L 10 0",
                          "M -7.1 -7.1 L -5 -5 M 5 5 L 7.1 7.1 M 7.1 -7.1 L 5 -5 M -5 5 L -7.1 7.1"],
                      f: "" };
+        // ── weather ──────────────────────────────────────────────────────
+        //
+        // One cloud, drawn once and reused by every condition that has one,
+        // with whatever falls out of it in the second slot. Cubics rather
+        // than arcs: an arc whose endpoints are further apart than its
+        // diameter is silently dropped by the renderer, and these were
+        // written by hand without a canvas to check them against.
+        //
+        // The cloud sits high in the box (its base at y=2) so there is room
+        // under it for rain, snow or a bolt without the glyph growing.
+        case "cloud":
+            return { s: [root.cloudPath, "", ""], f: "" };
+        // The sun behind it, not beside it - "partly" is an occlusion, and
+        // two separate symbols side by side read as two forecasts.
+        case "cloud-sun":
+            return { s: [root.cloudPath,
+                         "M -9.5 -4 A 3.6 3.6 0 0 1 -2.4 -4.6",
+                         "M -6 -11 L -6 -9 M -11.5 -5.5 L -9.5 -5.5 M -10 -9.5 L -8.6 -8.1"],
+                     f: "" };
+        case "fog":
+            return { s: [root.cloudPath, "M -7 5.5 L 5 5.5 M -4 9 L 7 9", ""], f: "" };
+        case "drizzle":
+            return { s: [root.cloudPath, "M -3 5 L -4.2 8 M 2 5 L 0.8 8", ""], f: "" };
+        case "rain":
+            return { s: [root.cloudPath, "M -4 5 L -5.6 9.5 M 0 5 L -1.6 9.5 M 4 5 L 2.4 9.5", ""],
+                     f: "" };
+        case "snow":
+            return { s: [root.cloudPath,
+                         "M -4 6 L -4 10.5 M -5.9 7 L -2.1 9.5 M -2.1 7 L -5.9 9.5",
+                         "M 3 6 L 3 10.5 M 1.1 7 L 4.9 9.5 M 4.9 7 L 1.1 9.5"],
+                     f: "" };
+        // The bolt is filled, where the rest of the weather is stroked: it
+        // is the one mark that has to read at a glance across a room.
+        case "storm":
+            return { s: [root.cloudPath, "", ""],
+                     f: "M 0.2 3.5 L -3.2 9 L -0.6 9 L -1.6 12.5 L 2.8 6.5 L 0.4 6.5 Z" };
         // The idle tile's three states. An eye because what the tile governs
         // is whether anything is WATCHING for idleness - a padlock would
         // collide with the lock tile sitting next to it, and a moon with dark

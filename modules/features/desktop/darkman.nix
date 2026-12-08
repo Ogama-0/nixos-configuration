@@ -30,6 +30,10 @@ in
           alacrittyColors = import ../../../lib/alacritty-colors.nix { inherit pkgs; };
           treeLink = import ../../../lib/quickshell-tree-link.nix { inherit pkgs; };
 
+          # The session's own sway, not pkgs.sway, so this pulls nothing
+          # extra into the closure. Same reasoning as laserbar/default.nix.
+          swaymsgBin = "${import ../../../lib/swayfx.nix pkgs}/bin/swaymsg";
+
           swayosdStylePath = "${config.xdg.configHome}/swayosd/style.css";
           swayosdStyles = import ../../../lib/swayosd-style.nix { inherit pkgs; };
 
@@ -115,8 +119,32 @@ in
           # or any unexpected output leaves the restart undone, which costs a
           # stale palette until the next transition. Guessing the other way costs
           # a reboot, and that asymmetry is what picks the default.
+          # The standby screen leaves state in SWAY, not just in the shell.
+          #
+          # While it is up, sway is in `mode standby` (which is where its
+          # arrows and space come from) with `hide_cursor` set. Restarting the
+          # shell from under it leaves both behind: a binding mode whose
+          # dismiss keys all call a process that no longer exists, and an
+          # invisible pointer. Unlike the lock this is recoverable - but only
+          # by knowing to type `swaymsg mode default`, which is not a thing
+          # anyone should have to know at sunrise.
+          #
+          # So the screen is taken down first, and THIS SCRIPT puts the mode
+          # and the cursor back rather than trusting the shell to do it on the
+          # way out: `dismiss` makes quickshell spawn its own swaymsg, and the
+          # restart below can kill that child before it ever runs. The new
+          # instance resets them again on startup (Standby.qml's
+          # Component.onCompleted); this is the half that covers the gap in
+          # between.
+          #
+          # Both are best-effort. A shell that is already dead cannot be asked
+          # to dismiss anything, and sway is the authority on its own mode
+          # either way.
           quickshellTheme = variant: ''
             ${treeLink} "${config.xdg.configHome}/quickshell/widgets-${variant}" "${config.xdg.configHome}/quickshell/widgets"
+
+            ${lpkgs.quickshell-multimedia}/bin/quickshell ipc -c widgets call standby dismiss 2>/dev/null || true
+            ${swaymsgBin} 'mode default; seat - hide_cursor 0' >/dev/null 2>&1 || true
 
             if [ "$(${lpkgs.quickshell-multimedia}/bin/quickshell ipc -c widgets call lock isLocked 2>/dev/null)" = "false" ]; then
               ${pkgs.systemd}/bin/systemctl --user restart quickshell-widgets.service || true

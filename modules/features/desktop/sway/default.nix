@@ -296,6 +296,106 @@
                 "Delete" = "exec quickshell ipc -c widgets call panel deleteSelected";
               };
 
+              # The standby screen's mode, and it exists for the same reason
+              # the panel's does, arrived at the hard way.
+              #
+              # Standby used to take WlrKeyboardFocus.Exclusive so that the
+              # arrows and space would reach it. An exclusive layer surface
+              # gets EVERY key, which means sway stops dispatching its own
+              # bindings while it is up - and if the surface is appearing and
+              # dismissing itself every thirty seconds, the volume keys, the
+              # brightness keys and every Mod binding on the machine stop
+              # working for reasons that look nothing like an idle screen.
+              #
+              # So standby holds no keyboard focus at all. It enters this
+              # mode instead, which copies every normal binding (so nothing
+              # stops working while it is up) and adds the four keys it
+              # actually wants.
+              modes.standby =
+                let
+                  # Everything that is NOT the transport, as far as a mode
+                  # can reach: the contract is "any key that is not an
+                  # arrow, space or escape takes the screen down", and
+                  # without keyboard focus sway has to be what notices.
+                  #
+                  # swayidle's resume catches the FIRST key after going
+                  # idle, whatever it is. It cannot catch the second - once
+                  # you have touched the machine swayidle considers you
+                  # active and stops reporting - so the ordinary typing
+                  # keys are listed here too. Between the two, a keypress
+                  # ends the screen.
+                  dismissKeys = [
+                    "a"
+                    "b"
+                    "c"
+                    "d"
+                    "e"
+                    "f"
+                    "g"
+                    "h"
+                    "i"
+                    "j"
+                    "k"
+                    "l"
+                    "m"
+                    "n"
+                    "o"
+                    "p"
+                    "q"
+                    "r"
+                    "s"
+                    "t"
+                    "u"
+                    "v"
+                    "w"
+                    "x"
+                    "y"
+                    "z"
+                    "0"
+                    "1"
+                    "2"
+                    "3"
+                    "4"
+                    "5"
+                    "6"
+                    "7"
+                    "8"
+                    "9"
+                    "Return"
+                    "Tab"
+                    "BackSpace"
+                    "Delete"
+                    "Up"
+                    "Down"
+                    "Home"
+                    "End"
+                    "Prior"
+                    "Next"
+                    "minus"
+                    "equal"
+                    "comma"
+                    "period"
+                    "slash"
+                    "semicolon"
+                  ];
+                  # `dismiss`, not `hide`: these keys leave the mode
+                  # unconditionally, and `hide` is ignored for half a second
+                  # after a transport press. One swallowed by that guard
+                  # would leave the screen up with the mode already gone -
+                  # no arrows, and no key able to take it down.
+                  dismiss = lib.genAttrs dismissKeys (
+                    _: "mode default; exec quickshell ipc -c widgets call standby dismiss"
+                  );
+                in
+                config.wayland.windowManager.sway.config.keybindings
+                // dismiss
+                // {
+                  "Left" = "exec quickshell ipc -c widgets call standby previous";
+                  "Right" = "exec quickshell ipc -c widgets call standby next";
+                  "space" = "exec quickshell ipc -c widgets call standby playPause";
+                  "Escape" = "exec quickshell ipc -c widgets call standby focusToggle";
+                };
+
               keybindings = lib.mkOptionDefault {
                 "${modifier}+Shift+Return" = "exec zen-beta";
                 "${modifier}+Shift+o" = "exec reboot";
@@ -330,7 +430,18 @@
                 "${modifier}+${up}" = "focus up";
                 "${modifier}+${down}" = "focus down";
                 "${modifier}+Escape" = "exec quickshell ipc -c widgets call lock lock";
-                "${modifier}+Shift+Escape" = "exec sleep 0.3 && swaylock -C ~/.config/swaylock/config";
+                # The standby screen, by hand. Normally it arrives on its own
+                # after thirty seconds of not touching anything with music
+                # playing; this is for putting it up deliberately.
+                #
+                # A no-op when nothing is playing - it is a now-playing
+                # screen, and `reveal` checks for a player rather than
+                # leaving the request standing (see Standby.qml).
+                "${modifier}+Shift+Escape" = "exec quickshell ipc -c widgets call standby reveal";
+                # swaylock, displaced from Mod+Shift+Escape by the line above.
+                # Kept, because it is the fallback lock for the case the
+                # quickshell one cannot cover: the shell itself being wedged.
+                "${modifier}+Ctrl+Escape" = "exec sleep 0.3 && swaylock -C ~/.config/swaylock/config";
                 "${modifier}+Shift+z" = "exec quickshell ipc -c widgets call panel clearNotifications";
                 # "${modifier}+Shift+d" = "exec vesktop";
                 "${modifier}+space" = "exec nautilus";

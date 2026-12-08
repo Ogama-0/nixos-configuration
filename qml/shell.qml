@@ -4,6 +4,7 @@ import "desktopwidgets"
 import "laserbar"
 import "lockscreen"
 import "panel/mainpanel"
+import "standby"
 
 Scope {
     id: shell
@@ -65,6 +66,36 @@ Scope {
     // MprisModel.qml for why the choice has to remember anything at all.
     MprisModel { id: mpris }
 
+    // ONE album-art read for the whole session.
+    //
+    // The music card and the standby screen are both coloured by the cover,
+    // and each used to run its own `curl | convert` - two downloads and two
+    // imagemagick quantises per track, all day, whether or not the standby
+    // screen had ever been on screen. Same reasoning as the weather model
+    // above: one reader, shared by binding.
+    //
+    // The URL derivation lives here too, because it was the other copy: a
+    // player's art is `trackArtUrl`, except on YouTube where the only thing
+    // on the bus is a watch URL and the thumbnail has to be built from the
+    // video id.
+    function artUrlFor(player) {
+        if (!player) return "";
+        if (player.trackArtUrl) return player.trackArtUrl;
+        const url = player.metadata ? (player.metadata["xesam:url"] || "") : "";
+        if (url.startsWith("https://www.youtube.com/watch")) {
+            const m = url.match(/[?&]v=([\w-]{11})/);
+            return m ? `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` : "";
+        }
+        return "";
+    }
+    readonly property string artUrl: shell.artUrlFor(mpris.player)
+
+    ArtPalette {
+        id: art
+        artUrl: shell.artUrl
+        fallback: "@uiAccent@"
+    }
+
     // The phone's audio never reaches this machine, so when the phone is the
     // player the wave gets generated bands instead of cava's - see
     // RemoteSpectrum.qml. One generator, so the card and the bar capsule
@@ -82,12 +113,16 @@ Scope {
     }
     Music {
         screen: shell.primaryScreen
+        art: art
+        artUrl: shell.artUrl
+        // The standby screen is opaque and covers this one; see Music.obscured.
+        obscured: standby.shown
         activePlayer: mpris.player
         playerctlName: mpris.playerctlName
         remote: mpris.remote
         remoteLevels: remoteWave.levels
     }
-    Calendar { screen: shell.primaryScreen }
+    Calendar { id: calendarWidget; screen: shell.primaryScreen }
     Lock {
         id: lock
         activePlayer: mpris.player
@@ -121,5 +156,38 @@ Scope {
         // every time and the tile did nothing. Its whole body is
         // `root.locked = true`, which is this - and without a subprocess.
         onLockRequested: lock.locked = true
+        // Closes the panel and silences the toasts while the idle screen is
+        // up - see ControlPanel.standbyActive and its onPosted.
+        standbyActive: standby.shown
+    }
+
+    // What the desktop becomes thirty seconds into being left alone with music
+    // playing. swayidle shows it; the surface itself decides when to go (see
+    // Standby.qml - pointer movement, or any key that is not an arrow, space
+    // or escape).
+    //
+    // Everything it draws is already owned by something else here: the one
+    // MPRIS choice, the one weather reading, the calendar widget's khal
+    // poller and the panel's notification server. The only models it owns
+    // are its own cava feed and the window list.
+    Standby {
+        id: standby
+        art: art
+        artUrl: shell.artUrl
+        activePlayer: mpris.player
+        playerctlName: mpris.playerctlName
+        remote: mpris.remote
+        remoteLevels: remoteWave.levels
+        tempC: weather.tempC
+        place: weather.place
+        condition: weather.condition
+        weatherCode: weather.code
+        weatherOk: weather.ok
+        calendar: calendarWidget.model
+        notifications: controlPanel.notificationServer
+        primaryOutput: shell.primaryScreenName
+        // An idle screen animating under an opaque lock is work nobody can
+        // see - and the lock is the surface that owns the session.
+        lockActive: lock.locked
     }
 }

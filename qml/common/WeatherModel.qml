@@ -22,6 +22,10 @@ Item {
 
     property real tempC: 0
     property string condition: ""
+    // The raw WMO code behind `condition`. Kept alongside the prose
+    // because a consumer that wants a glyph wants the code, not a string
+    // to match against - "Snow showers" is a parsing problem, 85 is not.
+    property int code: -1
     property string place: ""
     property bool ok: false
     property string failure: "No location yet"
@@ -233,6 +237,7 @@ Item {
                     const d = JSON.parse(this.text);
                     root.tempC = d.current.temperature_2m;
                     root.condition = root.describe(d.current.weather_code);
+                    root.code = d.current.weather_code;
                     const tz = (d.timezone || "").split("/");
                     root.place = tz.length > 1
                         ? tz[tz.length - 1].replace(/_/g, " ")

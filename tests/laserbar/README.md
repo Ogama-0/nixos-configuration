@@ -38,3 +38,23 @@ round — failure is the slow path.
 
 On failure the whole captured output is printed. A fixture that failed to load
 prints no sentinel either, and that output is where the QML import error is.
+
+## Surfaces that are not the bar
+
+`standby.qml` renders the idle now-playing screen (`docs/standby-screen.md`).
+It hands `Standby` a stand-in player object rather than an MPRIS source,
+because the nested session has no bus to put one on, and sets `remote: true`
+so the wave reads `remoteLevels` instead of `cava` — there is no pipewire in
+there, and a fixture that depended on one would render a flat wave and call
+it a pass.
+
+It is also worth running the entry the script calls `real`:
+
+    scripts/laserbar-preview.sh real /tmp/out.png
+
+That renders the GENERATED `shell.qml` instead of a fixture, which is the
+only way to find out whether the thing that actually runs loads at all. It
+is how the standby screen's first three load errors were found — a
+fractional `font.pixelSize` (it is an int), a property shadowing a FINAL one,
+and an unqualified write inside a signal handler. `qmllint` reported none of
+the three.

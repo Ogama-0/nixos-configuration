@@ -171,6 +171,16 @@ Scope {
         interval: 0
         repeat: false
         onTriggered: {
+            // The standby screen owns the mode while it is up.
+            //
+            // This timer is deferred by a tick, and the same `shown` edge
+            // that makes standby enter `mode standby` also dismisses this
+            // panel - so the deferred write always lands LAST and used to
+            // put sway back in `default` behind standby's back. The screen
+            // would then come up with its arrows, space and Escape doing
+            // nothing at all.
+            if (root.standbyActive) return;
+
             const want = (root.isOpen && !root.messagesOpen) ? "panel" : "default";
             if (want === root.swayModeNow) return;
             root.swayModeNow = want;
@@ -222,6 +232,12 @@ Scope {
     // the lock, so it goes.
     property bool lockActive: false
     onLockActiveChanged: if (lockActive) dismiss()
+
+    // The standby screen covers the whole output, so an open panel
+    // underneath it is a surface nobody can see or reach, still running
+    // its polls. It closes for the same reason it closes on the lock.
+    property bool standbyActive: false
+    onStandbyActiveChanged: if (standbyActive) dismiss()
 
     // How the last dismissal was asked for, which decides which of the two
     // closing animations plays. Docked collapses back into the clock;
@@ -527,8 +543,25 @@ Scope {
     NotificationServer {
         id: notifications
         dnd: toggles.dndOn
-        onPosted: record => toasts.show(record)
+        // No toasts while the standby screen is up.
+        //
+        // Not because they would be hidden - they would not, both are
+        // overlay surfaces - but because a toast flying in from the right
+        // and overshooting is the opposite of what that screen is for, and
+        // the thing it would be announcing is already on it: the standby
+        // column lists the centre, and a new arrival slides into it in its
+        // own, much slower language. See NotifList.qml.
+        onPosted: record => {
+            if (root.standbyActive) return;
+            toasts.show(record);
+        }
     }
+
+    // The list, for surfaces outside the panel. The standby screen draws it
+    // as toast plates, and the server has to stay HERE: it owns the bus
+    // name, its DND comes from this panel's own toggle, and it is the one
+    // thing in the panel that is not gated on being open.
+    readonly property var notificationServer: notifications
 
     // One clock for every "5m ago" on the desktop, ticking only while
     // something is actually showing one. Owned here and handed to both

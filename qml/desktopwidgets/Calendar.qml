@@ -24,6 +24,12 @@ PanelWindow {
     readonly property int todayDayNum: cal.today.getDate()
     readonly property var upcomingEvents: cal.upcomingEvents
 
+    // The model itself, for a surface that wants more of it than this
+    // widget renders. The standby screen reads upcomingEvents and the
+    // day arithmetic off it; one khal poller for the session, as the
+    // panel's calendar pane already assumes.
+    readonly property var model: cal
+
     function eventLabel(e) { return cal.eventLabel(e) }
 
     readonly property var weekdayLabels: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]

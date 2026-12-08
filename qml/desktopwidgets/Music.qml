@@ -29,6 +29,13 @@ PanelWindow {
 
     property bool deezerRunning: false
 
+    // Covered by the standby screen, which is opaque and full-bleed and can
+    // be up for as long as an album lasts. Everything this card does on a
+    // timer is gated on `visible`, so taking the window down takes cava, the
+    // 30Hz ring, the spin and the position poll with it - a card animating
+    // behind something nobody can see through is pure heat.
+    property bool obscured: false
+
     Process {
         id: deezerCheckProc
         command: ["pgrep", "-x", "deezer-enhanced"]
@@ -97,7 +104,7 @@ PanelWindow {
     onTrackKeyChanged: {
         stuckTransitionGuard.stop()
         root.livePosition = 0
-        root.shufflePalette()
+        if (root.art) root.art.shuffle()
         coverAlignAnim.stop()
         root.coverRotation = 0
         slideInAnim.stop()
@@ -106,29 +113,24 @@ PanelWindow {
         slideInAnim.start()
     }
 
-    readonly property string currentArtUrl: root.artUrl(root.activePlayer)
+    // Both handed down from shell.qml, which owns the session's one art
+    // reader - see ArtPalette there. This card used to run its own, which
+    // meant two downloads and two imagemagick passes per track once the
+    // standby screen existed.
+    property var art: null
+    property string artUrl: ""
 
-    onCurrentArtUrlChanged: {
-        root.coverAccentColor = "@tempColor@"
-        root.coverPalette = []
-        if (!root.currentArtUrl) return
-        coverColorProc.running = false
-        coverColorProc.command = ["bash", "-c",
-            "curl -sL \"$1\" | convert - -resize 100x100 -colors 6 +dither -format '%c' histogram:info:-",
-            "bash", root.currentArtUrl]
-        coverColorProc.running = true
-    }
-
-    // No repaint handlers on any of these any more. They used to each call
-    // waveRing.requestPaint()/waveCanvas.requestPaint(); both are Shapes now,
-    // so a colour change is an ordinary property binding the scene graph
-    // picks up, and only the two geometry drivers (ringPhase, displayValues)
-    // rebuild any points at all.
-    property color coverAccentColor: "@tempColor@"
-
-    property var coverPalette: []
-
-    property real paletteAngle: 0
+    // No repaint handlers on any of the colours below. They used to each
+    // call waveRing.requestPaint()/waveCanvas.requestPaint(); both are
+    // Shapes now, so a colour change is an ordinary property binding the
+    // scene graph picks up, and only the two geometry drivers (ringPhase,
+    // displayValues) rebuild any points at all.
+    //
+    readonly property color coverAccentColor: root.art ? root.art.accent : "@tempColor@"
+    // The shuffled order, not the ramp: the card sweeps a gradient across
+    // these and wants them re-rolled per track. See ArtPalette.shuffle().
+    readonly property var coverPalette: root.art ? root.art.shuffled : []
+    readonly property real paletteAngle: root.art ? root.art.angle : 0
 
     // Advanced by the card's one 33ms tick (the artArea timer), NOT by a
     // NumberAnimation.
@@ -201,54 +203,6 @@ PanelWindow {
     readonly property real coverCenterY: root.coverNormalCenterY + (root.coverExpandedCenterY - root.coverNormalCenterY) * root.coverProgress
     readonly property real coverRadius: root.coverNormalRadius + (root.coverExpandedRadius - root.coverNormalRadius) * root.coverProgress
 
-    function shufflePalette() {
-        if (root.coverPalette.length === 0) return
-        const shuffled = root.coverPalette.slice()
-        for (let i = shuffled.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1))
-            const tmp = shuffled[i]
-            shuffled[i] = shuffled[j]
-            shuffled[j] = tmp
-        }
-        root.coverPalette = shuffled
-        root.paletteAngle = Math.random() * Math.PI * 2
-    }
-
-    function vibrantColor(r, g, b) {
-        r /= 255; g /= 255; b /= 255
-        const max = Math.max(r, g, b), min = Math.min(r, g, b)
-        const l = (max + min) / 2
-        const d = max - min
-        let h = 0, s = 0
-        if (d !== 0) {
-            s = d / (1 - Math.abs(2 * l - 1))
-            if (max === r) h = ((g - b) / d) % 6
-            else if (max === g) h = (b - r) / d + 2
-            else h = (r - g) / d + 4
-            h *= 60
-            if (h < 0) h += 360
-        }
-        if (s < 0.08) {
-            const gl = Math.min(Math.max(l, 0.12), 0.85)
-            return Qt.hsla(0, 0, gl, 1)
-        }
-
-        s = Math.max(s, 0.7)
-        const lc = Math.min(Math.max(l, 0.5), 0.72)
-        return Qt.hsla(h / 360, s, lc, 1)
-    }
-
-    function artUrl(player) {
-        if (!player) return ""
-        if (player.trackArtUrl) return player.trackArtUrl
-        const url = player.metadata ? (player.metadata["xesam:url"] || "") : ""
-        if (url.startsWith("https://www.youtube.com/watch")) {
-            const m = url.match(/[?&]v=([\w-]{11})/)
-            return m ? `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` : ""
-        }
-        return ""
-    }
-
     function formatTime(sec) {
         if (!sec || sec < 0 || !isFinite(sec)) return "0:00"
         const total = Math.floor(sec)
@@ -273,7 +227,8 @@ PanelWindow {
     // wallpaper widget, not a notification. A phone track over kdeconnect
     // has no local app to be open, so it counts on its own; otherwise the
     // remote wave and its marker would only ever appear on the bar.
-    visible: root.activePlayer !== null && (root.deezerRunning || root.remote)
+    visible: !root.obscured && root.activePlayer !== null
+             && (root.deezerRunning || root.remote)
 
     // Every per-frame tick in this file is gated on `visible`, so when the
     // card goes away the wave stops wherever it happened to be. Clear it, or
@@ -290,41 +245,18 @@ PanelWindow {
         id: cavaProc
         // Not while the phone is playing: cava would be reading this
         // machine's silence, at 60fps, for a wave that already has a feed.
-        running: root.activePlayer !== null && root.activePlayer.isPlaying && !root.remote
+        // `visible` first, and that is the whole point of `obscured`: the
+        // standby screen runs a cava of its own, and without this gate
+        // hiding this card left TWO of them reading the monitor source at
+        // 60fps for as long as that screen was up.
+        running: root.visible && root.activePlayer !== null
+                 && root.activePlayer.isPlaying && !root.remote
         command: ["cava", "-p", Quickshell.shellDir + "/cava.conf"]
         stdout: SplitParser {
             splitMarker: "\n"
             onRead: data => {
                 const parts = data.split(";").filter(s => s.length > 0).map(Number)
                 if (parts.length > 0) root.cavaValues = parts
-            }
-        }
-    }
-
-    Process {
-        id: coverColorProc
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const re = /(\d+):\s*\([^)]*\)\s*#([0-9A-Fa-f]{6})/g
-                const found = []
-                let m
-                while ((m = re.exec(this.text)) !== null) {
-                    found.push({ count: parseInt(m[1]), hex: m[2] })
-                }
-                if (found.length === 0) return
-
-                found.sort((a, b) => b.count - a.count)
-                const palette = found.slice(0, 4).map(c => {
-                    const r = parseInt(c.hex.substring(0, 2), 16)
-                    const g = parseInt(c.hex.substring(2, 4), 16)
-                    const b = parseInt(c.hex.substring(4, 6), 16)
-                    return root.vibrantColor(r, g, b)
-                })
-
-                root.coverPalette = palette
-                root.coverAccentColor = palette[0]
-                root.shufflePalette()
             }
         }
     }
@@ -346,7 +278,11 @@ PanelWindow {
 
     Timer {
         interval: 500
-        running: root.activePlayer !== null && root.activePlayer.isPlaying
+        // Gated on `visible` for the same reason cava is: the standby screen
+        // polls the position itself, and a hidden card forking playerctl
+        // twice a second beside it is work for a progress bar nobody is
+        // looking at.
+        running: root.visible && root.activePlayer !== null && root.activePlayer.isPlaying
         repeat: true
         triggeredOnStart: true
         onTriggered: positionProc.running = true
@@ -796,134 +732,33 @@ PanelWindow {
                     font.pixelSize: 12
                 }
 
-                Item {
-                    id: progressBar
+                // The braid lives in common/BraidProgress.qml now: the
+                // standby screen draws the same bar, and two copies of this
+                // maths would be two braids that drifted apart the first
+                // time either was touched.
+                BraidProgress {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 32
 
-                    readonly property real progress: (root.activePlayer && root.activePlayer.length > 0)
+                    progress: (root.activePlayer && root.activePlayer.length > 0)
                         ? Math.max(0, Math.min(1, root.livePosition / root.activePlayer.length))
                         : 0
-                    property real wavePhase: 0
-
-                    // Geometry drivers for the Shape below. No repaint calls:
-                    // the strands are PathPolylines fed from this cache, so
-                    // the scene graph redraws them on its own.
-                    property var strandCache: []
-                    property var trackCache: []
-
-                    function rebuildWave() {
-                        const midY = height / 2
-                        const splitX = width * progress
-
-                        // The unplayed remainder: a flat line from the
-                        // playhead to the right edge. Two points, but kept in
-                        // a cache like the rest so there is one rebuild path.
-                        trackCache = splitX < width
-                            ? [Qt.point(splitX, midY), Qt.point(width, midY)]
-                            : []
-
-                        const next = []
-                        for (let s = 0; s < progressBar.strandCount; s++) {
-                            const phaseOffset = s * 1.7
-                            const speedFactor = 1 + s * 0.12
-                            const amplitude = 5 + (s % 2) * 2
-                            const wavelength = 6 + s * 1.3
-                            const pts = []
-                            for (let x = 0; x <= splitX; x += 2) {
-                                const ramp = Math.min(1, x / 20, (splitX - x) / 20)
-                                pts.push(Qt.point(x, midY + amplitude * ramp
-                                    * Math.sin(x / wavelength + wavePhase * speedFactor + phaseOffset)))
-                            }
-                            next.push(pts)
-                        }
-                        strandCache = next
-                    }
-
-                    // Fixed at four so the Repeater's model never changes.
-                    // The old Canvas picked min(4, max(3, palette.length))
-                    // strands and indexed the palette modulo its length;
-                    // strandColor() below keeps that mapping, and a strand
-                    // the old code would not have drawn is simply given no
-                    // points - the palette is 1-4 colours, so this only ever
-                    // draws between three and four of them, same as before.
-                    readonly property int strandCount: 4
-                    readonly property int liveStrands: {
-                        const n = root.coverPalette.length > 0 ? root.coverPalette.length : 1
-                        return Math.min(4, Math.max(3, n))
-                    }
-                    function strandColor(s) {
-                        const palette = root.coverPalette.length > 0
-                            ? root.coverPalette
-                            : [root.coverAccentColor]
-                        const c = Qt.color(palette[s % palette.length])
-                        return Qt.rgba(c.r, c.g, c.b, 0.85)
-                    }
-
-                    onProgressChanged: rebuildWave()
-                    onWidthChanged: rebuildWave()
-                    onHeightChanged: rebuildWave()
-                    onWavePhaseChanged: rebuildWave()
-                    Component.onCompleted: rebuildWave()
-
-                    // 33ms with the step doubled, so the wave travels at the
-                    // speed it always did on half the ticks. Gated on the
-                    // card being visible as well as playing - see the
-                    // ringPhase animation for why that matters on a
+                    strands: root.coverPalette
+                    fallback: root.coverAccentColor
+                    // Gated on the card being visible as well as playing -
+                    // see the ringPhase animation for why that matters on a
                     // background layer surface.
-                    Timer {
-                        interval: 33
-                        repeat: true
-                        running: root.visible && root.activePlayer !== null && root.activePlayer.isPlaying
-                        onTriggered: progressBar.wavePhase += 0.1256
-                    }
+                    running: root.visible && root.activePlayer !== null
+                             && root.activePlayer.isPlaying
 
-                    // Was a second Canvas.Immediate on the same 16ms tick as
-                    // waveRing. Same port, and a much more direct one: these
-                    // are plain solid-coloured polylines, which is exactly
-                    // what BeamSide.qml's strands are.
-                    Shape {
-                        id: waveShape
-                        anchors.fill: parent
-                        preferredRendererType: Shape.CurveRenderer
-
-                        ShapePath {
-                            strokeColor: "@dividerColor@"
-                            strokeWidth: 2
-                            fillColor: "transparent"
-                            capStyle: ShapePath.RoundCap
-                            PathPolyline { path: progressBar.trackCache }
-                        }
-
-                        Repeater {
-                            model: progressBar.strandCount
-                            Item {
-                                required property int index
-                                property ShapePath shapePath: ShapePath {
-                                    strokeColor: index < progressBar.liveStrands
-                                        ? progressBar.strandColor(index)
-                                        : "transparent"
-                                    strokeWidth: 2.2
-                                    fillColor: "transparent"
-                                    capStyle: ShapePath.RoundCap
-                                    joinStyle: ShapePath.RoundJoin
-                                    PathPolyline { path: progressBar.strandCache[index] || [] }
-                                }
-                                Component.onCompleted: waveShape.data.push(shapePath)
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: root.activePlayer && root.activePlayer.canSeek
-                        onClicked: mouse => {
-                            if (root.activePlayer && root.activePlayer.length > 0) {
-                                const target = Math.max(0, Math.min(1, mouse.x / width)) * root.activePlayer.length
-                                root.activePlayer.position = target
-                                root.livePosition = target
-                            }
-                        }
+                    // Click-to-seek, which the inline bar this replaced had
+                    // and the extraction dropped.
+                    seekable: root.activePlayer && root.activePlayer.canSeek
+                    onSeekRequested: fraction => {
+                        if (!root.activePlayer || root.activePlayer.length <= 0) return
+                        const target = fraction * root.activePlayer.length
+                        root.activePlayer.position = target
+                        root.livePosition = target
                     }
                 }
 
@@ -972,7 +807,7 @@ PanelWindow {
                     anchors.fill: parent
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    source: root.currentArtUrl
+                    source: root.artUrl
                 }
 
                 Item {
