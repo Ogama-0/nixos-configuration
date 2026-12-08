@@ -48,7 +48,7 @@
     pavucontrol # audio managment
     networkmanagerapplet # network managment
     wl-color-picker
-    wl-clipboard
+    wl-clipboard-rs
     notify-desktop # notify sender
     mkvtoolnix
     libnotify # notify sender

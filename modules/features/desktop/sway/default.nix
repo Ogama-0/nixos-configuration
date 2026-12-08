@@ -164,7 +164,7 @@
             grim=${pkgs.grim}/bin/grim
             slurp=${pkgs.slurp}/bin/slurp
             satty=${pkgs.satty}/bin/satty
-            wlcopy=${pkgs.wl-clipboard}/bin/wl-copy
+            wlcopy=${pkgs.wl-clipboard-rs}/bin/wl-copy
             region=$($slurp) || exit 0
             case "$1" in
               copy)

@@ -291,7 +291,7 @@ in
             # a file picker that is missing fails as a silently cancelled dialog,
             # which looks exactly like the user changing their mind.
             pkgs.zenity
-            pkgs.wl-clipboard
+            pkgs.wl-clipboard-rs
           ];
 
           xdg.configFile =
