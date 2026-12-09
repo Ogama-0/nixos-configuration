@@ -14,6 +14,14 @@ Item {
 
     property string artUrl: ""
     property color accent: "@uiAccent@"
+
+    // The glow behind the disc, separately from the accent the grooves are
+    // cut in, and the two genuinely differ on the light variant: the glow is
+    // thrown onto the screen's own pale ground and has to come down to be
+    // seen there, while the grooves are cut into a near-black record and
+    // would disappear if they did. Defaults to the accent, which is what
+    // the dark variant passes.
+    property color glowColor: root.accent
     property bool playing: true
     property bool active: true
 
@@ -92,10 +100,10 @@ Item {
                 centerRadius: root.radius * 1.5
                 focalX: root.radius * 1.5
                 focalY: root.radius * 1.5
-                GradientStop { position: 0.0; color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.55) }
-                GradientStop { position: 0.34; color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.34) }
-                GradientStop { position: 0.68; color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.08) }
-                GradientStop { position: 1.0; color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.0) }
+                GradientStop { position: 0.0; color: Qt.rgba(root.glowColor.r, root.glowColor.g, root.glowColor.b, 0.55) }
+                GradientStop { position: 0.34; color: Qt.rgba(root.glowColor.r, root.glowColor.g, root.glowColor.b, 0.34) }
+                GradientStop { position: 0.68; color: Qt.rgba(root.glowColor.r, root.glowColor.g, root.glowColor.b, 0.08) }
+                GradientStop { position: 1.0; color: Qt.rgba(root.glowColor.r, root.glowColor.g, root.glowColor.b, 0.0) }
             }
             PathAngleArc {
                 centerX: root.radius * 1.5

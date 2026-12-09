@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "../common"
 
 // The Horizon: one standing wave, mirrored about its own axis, with the
 // sleeve resting on it.
@@ -36,6 +37,14 @@ Item {
     // A skip throws a swell through the wave; 0 at rest.
     property real swell: 0
     property bool active: true
+
+    // Which way up the desktop is, from @themeIsLight@. The wave is drawn in
+    // the album's own colours either way; what changes is that on the light
+    // variant's pale ground those colours have to come DOWN to be a mark at
+    // all, and the lit core goes from near-white to near-black.
+    readonly property bool light: @themeIsLight@
+
+    ColorUtils { id: colours }
 
     readonly property int layers: 5
     readonly property int bandCount: 20
@@ -177,12 +186,24 @@ Item {
                 readonly property real t:
                     root.layers > 1 ? strand.layerIndex / (root.layers - 1) : 0
 
+                // The stop this strand wears, as a mark on the ground it
+                // is actually drawn on - see ColorUtils.mark. Unchanged in
+                // dark; saturated rather than darkened in light, which is
+                // the difference between the cover's orange and a brown
+                // one.
+                readonly property color strandColor:
+                    colours.mark(root.stopAt(strand.layerIndex), root.light)
+
                 property ShapePath shapePath: ShapePath {
                     fillColor: "transparent"
-                    strokeColor: Qt.rgba(root.stopAt(strand.layerIndex).r,
-                                         root.stopAt(strand.layerIndex).g,
-                                         root.stopAt(strand.layerIndex).b,
-                                         0.12 + 0.42 * Math.pow(1 - strand.t, 1.5))
+                    // Carried a little heavier on the light ground: the same
+                    // alpha over cream is half the mark it is over black.
+                    strokeColor: Qt.rgba(strand.strandColor.r,
+                                         strand.strandColor.g,
+                                         strand.strandColor.b,
+                                         (root.light ? 0.18 : 0.12)
+                                         + (root.light ? 0.50 : 0.42)
+                                           * Math.pow(1 - strand.t, 1.5))
                     strokeWidth: 2 + (1 - strand.t) * 4
                     capStyle: ShapePath.RoundCap
                     joinStyle: ShapePath.RoundJoin
@@ -199,6 +220,14 @@ Item {
     // translucent strokes. Layer 0's exact geometry, read back out of the
     // same cache - a core that drifts against its own wave is the thing that
     // looks like a mistake.
+    //
+    // "Bright" means away from the ground, not white. On the light variant a
+    // near-white core over a pale ground is a line that is there in the
+    // scene graph and nowhere on the screen, so it goes near-black and the
+    // stack keeps its lit edge.
+    readonly property color coreColor:
+        root.light ? Qt.rgba(0.12, 0.10, 0.11, 0.8) : Qt.rgba(1, 0.98, 0.95, 0.9)
+
     Shape {
         anchors.fill: parent
         antialiasing: true
@@ -207,13 +236,13 @@ Item {
 
         ShapePath {
             fillColor: "transparent"
-            strokeColor: Qt.rgba(1, 0.98, 0.95, 0.9)
+            strokeColor: root.coreColor
             strokeWidth: 1.4
             PathPolyline { path: root.cache[0] || [] }
         }
         ShapePath {
             fillColor: "transparent"
-            strokeColor: Qt.rgba(1, 0.98, 0.95, 0.9)
+            strokeColor: root.coreColor
             strokeWidth: 1.4
             PathPolyline { path: root.cache[1] || [] }
         }

@@ -5,17 +5,38 @@ import Quickshell.Io
 // what is playing - the music card, the standby screen - and one
 // implementation of the extraction behind both.
 //
-// imagemagick quantises the cover to six buckets and prints a histogram; the
-// buckets are sorted by how much of the frame they cover and the top four are
-// pushed toward a usable screen colour. Two steps do that, and both matter:
+// imagemagick quantises the cover to six buckets and prints a histogram; four
+// of them become the ramp. Three steps, and the ramp is FOUR COLOURS OFF THE
+// COVER rather than four shades of one:
 //
-//   vibrant()   keeps the hue and forces saturation and lightness into a band
-//               that reads on a dark ground. An album cover's literal
-//               dominant colour is usually a muddy near-black, and a UI
-//               painted in it is a grey screen that happens to be 3% blue.
-//   harmonise() folds the four into ONE family. Four buckets off a cover are
-//               four unrelated hues and a surface wearing all of them is a
-//               swatch book, not a record.
+//   weigh()        decides which buckets are worth having. Not the four
+//                  largest: coverage alone hands a sleeve that is 52% white
+//                  and 6% orange to the white, and the orange - the only
+//                  thing anyone would call that record's colour - is thrown
+//                  away.
+//   the seat       the biggest bucket gets a slot anyway, and two of them
+//                  when it is most of the sleeve. A cover that is 90% black
+//                  with a red insect on it is BLACK AND RED, and a palette
+//                  with no black in it is not that cover.
+//   characterise() each bucket as a colour you can paint with, keeping its
+//                  own hue AND its own tone: the black stays black, the
+//                  near-white stays near-white, and whatever is colourful
+//                  gets boosted so it still carries against them.
+//
+// There was a fourth step, harmonise(), which folded all four onto the
+// dominant's hue on the argument that four unrelated hues are a swatch book
+// rather than a record. It cost more than it bought: every cover came out as
+// one colour in four lightnesses, so a sleeve that is black with a blue
+// slash rendered as four blues, and the thing that made it that record - the
+// black - was gone. The discipline that replaced it is tonal rather than
+// chromatic: the ramp carries the cover's own distribution, so the colours
+// hold together because they ARE the cover, not because they were folded.
+//
+// What this means for a CONSUMER: a stop can legitimately be near-black or
+// near-white now. Anything painting TEXT with one wants ColorUtils.ink(),
+// which lifts (or lowers) a stop onto the ground it is read on. Decoration -
+// the rings, the wave, the aurora's fields - takes the stops as they are,
+// which is the whole point.
 //
 // The fetch is `curl | convert`, not an Image + grabToImage: trackArtUrl is
 // usually an http(s) URL on someone else's CDN, and the art is already being
@@ -36,9 +57,13 @@ Item {
     // not be read. Every consumer passes its own theme token.
     property color fallback: "@uiAccent@"
 
-    // The four harmonised colours, in ramp order: dominant first, then its
-    // shades. NEVER reordered - see `shuffled` for the consumer that wants
-    // that.
+    // The four colours, in weight order: the cover's strongest colour first,
+    // then down to its quietest - which on most sleeves is their black or
+    // their white, and is meant to be. NEVER reordered - see `shuffled` for
+    // the consumer that wants that.
+    //
+    // It may legitimately hold the SAME colour twice: that is how a sleeve
+    // which is nine tenths one tone says so (see the seat, below).
     //
     // Named `ramp` and not `palette`: QQuickItem already has a `palette`
     // property, and shadowing it is the kind of thing that works until the
@@ -50,6 +75,24 @@ Item {
     property color accent: root.fallback
 
     readonly property bool ready: root.ramp.length > 0
+
+    // What the cover is like as a WHOLE, summed over every bucket and not
+    // just the four that are kept. The ramp says what colour the record is;
+    // these two say how much of it there is and how dark the sleeve it came
+    // off is, which is the difference between a screen that is red and one
+    // that is red and dark.
+    //
+    //   chromaMass  coverage-weighted chroma. 0.02 for a black-and-white
+    //               sleeve, 0.04 for a black one with a red insect on it,
+    //               0.29 for a gold one.
+    //   tone        coverage-weighted lightness. 0.04 for that black sleeve,
+    //               0.84 for a white one.
+    //
+    // Plain properties and not part of the sweep: a consumer that wants them
+    // eased animates its own copy (AuroraBackground does), because unlike the
+    // stops there is no travelling to stage - they are one number each.
+    property real chromaMass: 0
+    property real tone: 0.5
 
     // ── the sweep ────────────────────────────────────────────────────────
     //
@@ -112,10 +155,11 @@ Item {
                        1);
     }
 
-    // A reordering of `palette`, re-rolled on demand. The music card sweeps a
+    // A reordering of the ramp, re-rolled on demand. The music card sweeps a
     // gradient across it, and reshuffling per track is what keeps a long
     // album from looking like one static image for forty minutes. The ramp
-    // itself is never shuffled: its order IS the shading.
+    // itself is never shuffled: its order is the cover's colour first and
+    // its quietest tone last, and two consumers depend on that.
     property var shuffled: []
     property real angle: 0
 
@@ -132,10 +176,60 @@ Item {
         root.angle = Math.random() * Math.PI * 2;
     }
 
-    // An 8-bit RGB triple, pushed into the band that reads as a colour on a
-    // dark surface. Near-greys pass through as greys - forcing saturation
-    // onto a black-and-white cover invents a hue that is not in the artwork.
-    function vibrant(r, g, b) {
+    // How much a bucket deserves to BE the colour of the record.
+    //
+    // Three covers in a row came out of the top-four-by-coverage rule with
+    // no colour in them at all - a white sleeve with a fire on it, a black
+    // one with a blue glow, a black one with a red insect - because the
+    // achromatic buckets filled the frame and took every slot. Each term
+    // below exists to stop one of those:
+    //
+    //   coverage   square-rooted, so a colour covering a tenth of the frame
+    //              is worth a third of one that fills it rather than a tenth.
+    //              A dominant hue is usually a minority of the pixels.
+    //   chroma     max-minus-min on the raw channels, NOT HSL saturation:
+    //              #020101 is 33% saturated by that measure and black to the
+    //              eye. The 0.05 floor is what keeps a genuinely monochrome
+    //              cover ordered by coverage rather than by rounding noise.
+    //   lightness  a window that collapses at both ends, so near-white and
+    //              near-black lose to anything with colour in them and still
+    //              sort sensibly against each other.
+    function weigh(frac, chroma, l) {
+        const lw = 1 - Math.pow(Math.abs(2 * l - 1), 3);
+        return Math.sqrt(frac) * (0.05 + chroma) * lw;
+    }
+
+    // One bucket as a colour you can paint with.
+    //
+    // The job is NOT to prettify it. It is to keep what the bucket IS while
+    // making it survive being drawn: hue kept, tone kept, and saturation
+    // pushed up when there is any to push.
+    //
+    //   near-neutral  stays neutral, and stays where it is on the scale. The
+    //                 black of a sleeve is the black of that sleeve - a hue
+    //                 invented for it is a colour that is not in the
+    //                 artwork, and lifting it to a mid-grey is a different
+    //                 record. Only the last few percent at each end are
+    //                 clamped off, so a pure #000000 is still a mark on a
+    //                 wallpaper and a pure #FFFFFF is still a surface.
+    //   colourful     hue kept exactly and saturation boosted. This is the
+    //                 half that lets a blue covering 2% of the frame hold
+    //                 its own against the half of it that is black, which is
+    //                 what "boost the remarkable colours" means in practice.
+    //                 Tone is kept too, inside a band wide enough to stay
+    //                 honest about a dark cover and narrow enough that a
+    //                 2px stroke in it is visible on either ground.
+    //
+    // `lead` is the strongest bucket and gets a little more of the boost: it
+    // is the one colour anybody would name if asked what colour the record
+    // is.
+    //
+    // This replaced vibrant() + harmonise(). The pair of them forced every
+    // stop into 0.50-0.70 lightness and then onto one hue, which is why a
+    // sleeve that is black with a blue slash came out as four blues: the
+    // tonal range of the cover - the thing that made it that cover - was
+    // flattened out before anything was ever drawn with it.
+    function characterise(r, g, b, lead) {
         r /= 255; g /= 255; b /= 255;
         const max = Math.max(r, g, b), min = Math.min(r, g, b);
         const l = (max + min) / 2;
@@ -149,48 +243,56 @@ Item {
             h *= 60;
             if (h < 0) h += 360;
         }
-        if (s < 0.08) return Qt.hsla(0, 0, Math.min(Math.max(l, 0.12), 0.85), 1);
-        return Qt.hsla(h / 360, Math.max(s, 0.7), Math.min(Math.max(l, 0.5), 0.72), 1);
+        // Raw chroma, the same measure weigh() sorts on, and NOT the HSL
+        // saturation: #020101 is 33% saturated by that and black to the eye.
+        if (d < 0.09) return Qt.hsla(0, 0, Math.min(Math.max(l, 0.07), 0.94), 1);
+        // Two routes to the same place, whichever gives more: a multiple of
+        // what the bucket had, and a floor that rises with how much chroma
+        // is actually there.
+        //
+        // The floor is the half that matters for a SECOND colour. A cover
+        // with a cyan sky and a red shirt quantises the red to #A62225 -
+        // 66% saturated against the sky's 71% - and the multiplier alone
+        // left it visibly duller than the cyan beside it, which is not what
+        // the sleeve looks like. Scaling the floor by chroma SQUARED is
+        // what keeps that from also inflating a sepia photograph into an
+        // orange one: evidence of colour has to be strong before the floor
+        // climbs, and a faintly tinted bucket is left where it was.
+        const t = Math.min(1, d / 0.35);
+        const floor = (lead ? 0.38 : 0.30) + 0.60 * t * t;
+        const sat = Math.min(1, Math.max(s * (lead ? 1.45 : 1.25), floor));
+        return Qt.hsla(h / 360, sat, Math.min(Math.max(l, 0.30), 0.78), 1);
     }
 
-    // How far a shade may wander from the dominant hue. 26 degrees keeps a
-    // gold next to a pink warmer than the pink without letting it be a
-    // different colour.
-    readonly property real hueSpread: 26 / 360
-
-    // One family, laid out as a ramp. The dominant keeps its own hue exactly
-    // - it is still the colour of the record - and the rest become its
-    // shades: folded toward it, lightened in even steps, and desaturated
-    // toward the light end so a pale stop does not read as a highlighter.
-    function harmonise(list) {
-        if (list.length === 0) return list;
-        const base = list[0];
-        // A black-and-white cover comes out of vibrant() as greys ON PURPOSE,
-        // and the saturation floor below would hand all four stops back as
-        // hue 0 at 28% - a monochrome record painting the whole screen red.
-        // An achromatic base stays achromatic; only the lightness ramp
-        // applies.
-        if (base.hslSaturation < 0.02) {
-            return list.map((c, i) => Qt.hsla(0, 0,
-                0.46 + (list.length > 1 ? i / (list.length - 1) : 0) * 0.26, 1));
+    // The four slots: three by weight plus a seat for the sleeve's own mass,
+    // or two and two when that mass is most of the cover.
+    //
+    // weigh() on its own answers "what colour is this record", and that is
+    // not the whole question - the second half is "and what is it mostly
+    // made of". On the sleeve that prompted this, 48% pure black and 2.5%
+    // electric blue, weight alone returns four blues: correct about the
+    // colour, and nothing like looking at the cover. The seat puts the black
+    // back, and the ramp reads black AND blue, which is what the artwork is.
+    //
+    // Two seats past 55%, and that is where a stop can repeat: a sleeve
+    // nine tenths of one tone says so by taking half the ramp, so half of
+    // whatever is drawn with it is that tone. Proportion, by the only
+    // mechanism a four-colour ramp has for expressing it.
+    //
+    // `found` arrives sorted by weight; the result is re-sorted the same way
+    // so `ramp[0]` is still the record's colour and not its background.
+    function choose(found) {
+        const biggest = found.reduce((a, b) => (b.frac > a.frac ? b : a));
+        const seats = biggest.frac >= 0.55 ? 2 : 1;
+        const slots = [];
+        for (const c of found) {
+            if (slots.length >= 4 - seats) break;
+            if (c === biggest) continue;
+            slots.push(c);
         }
-        const out = [];
-        for (let i = 0; i < list.length; i++) {
-            const c = list[i];
-            let dh = c.hslHue - base.hslHue;
-            if (dh > 0.5) dh -= 1;
-            if (dh < -0.5) dh += 1;
-            const clamped = Math.max(-root.hueSpread, Math.min(root.hueSpread, dh));
-            let h = base.hslHue + (i === 0 ? 0 : clamped);
-            if (h < 0) h += 1;
-            if (h > 1) h -= 1;
-            const t = list.length > 1 ? i / (list.length - 1) : 0;
-            out.push(Qt.hsla(h,
-                             Math.max(0.28, Math.min(base.hslSaturation, 0.92) * (1 - t * 0.28)),
-                             0.50 + t * 0.20,
-                             1));
-        }
-        return out;
+        for (let i = 0; i < seats; i++) slots.push(biggest);
+        slots.sort((a, b) => b.score - a.score);
+        return slots;
     }
 
     // Hand the sweep a new destination. Deliberately the ONLY way the stops
@@ -208,6 +310,8 @@ Item {
             root.accent = root.fallback;
             root.ramp = [];
             root.shuffled = [];
+            root.chromaMass = 0;
+            root.tone = 0.5;
             root.adopt([root.fallback]);
             return;
         }
@@ -236,19 +340,46 @@ Item {
                     root.accent = root.fallback;
                     root.ramp = [];
                     root.shuffled = [];
+                    root.chromaMass = 0;
+                    root.tone = 0.5;
                     root.adopt([root.fallback]);
                     return;
                 }
 
-                found.sort((a, b) => b.count - a.count);
-                const raw = found.slice(0, 4).map(c => {
+                const total = found.reduce((n, c) => n + c.count, 0) || 1;
+                for (const c of found) {
+                    const r = parseInt(c.hex.substring(0, 2), 16) / 255;
+                    const g = parseInt(c.hex.substring(2, 4), 16) / 255;
+                    const b = parseInt(c.hex.substring(4, 6), 16) / 255;
+                    const mx = Math.max(r, g, b);
+                    const mn = Math.min(r, g, b);
+                    c.frac = c.count / total;
+                    c.chroma = mx - mn;
+                    c.lightness = (mx + mn) / 2;
+                    c.score = root.weigh(c.frac, c.chroma, c.lightness);
+                }
+
+                // Measured over ALL six buckets, including the two that are
+                // about to be dropped: how dark the sleeve is and how much
+                // colour is on it are facts about the cover, not about the
+                // four colours kept from it.
+                root.chromaMass = found.reduce((n, c) => n + c.frac * c.chroma, 0);
+                root.tone = found.reduce((n, c) => n + c.frac * c.lightness, 0);
+
+                // By weight, not by coverage - the whole point of weigh() -
+                // and then choose() hands one or two of the four slots back
+                // to the sleeve's own mass, so the ramp is what the cover
+                // looks like and not only what colour it is.
+                found.sort((a, b) => b.score - a.score);
+                const slots = root.choose(found);
+                const lead = slots[0];
+
+                root.ramp = slots.map(c => {
                     const r = parseInt(c.hex.substring(0, 2), 16);
                     const g = parseInt(c.hex.substring(2, 4), 16);
                     const b = parseInt(c.hex.substring(4, 6), 16);
-                    return root.vibrant(r, g, b);
+                    return root.characterise(r, g, b, c === lead);
                 });
-
-                root.ramp = root.harmonise(raw);
                 root.accent = root.ramp[0];
                 root.adopt(root.ramp);
                 root.shuffle();

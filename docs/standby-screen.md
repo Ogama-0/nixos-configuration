@@ -25,6 +25,8 @@ qml/standby/EventList.qml        the next two from khal
 qml/standby/NotifList.qml        the centre's list, as toast plates
 qml/standby/WindowList.qml       open windows, from ToplevelManager
 qml/common/ArtPalette.qml        THE album-art colour reader (shared)
+qml/common/ColorUtils.qml        ink()/mark(): an album stop as text, or as
+                                 decoration, on the ground it lands on
 ```
 
 ## When it appears, and what takes it away
@@ -91,18 +93,138 @@ abandoned-lock red screen.
 ## Colour
 
 Everything on screen is drawn from the cover that is playing.
-`qml/common/ArtPalette.qml` is the one reader, shared with the music card:
-imagemagick quantises the cover to six buckets, the top four are pushed into
-a usable range by `vibrant()`, and then `harmonise()` folds them into **one
-family** —
+`qml/common/ArtPalette.qml` is the one reader, shared with the music card.
+imagemagick quantises the cover to six buckets, and three steps turn those
+into the four-colour ramp everything wears:
 
-- every hue folded to within **26°** of the dominant, keeping its direction,
-- lightness laid out as a deliberate 0.50 → 0.70 ramp,
-- saturation eased off toward the light end.
+| | |
+|---|---|
+| `weigh()` | which buckets are worth having — **not** the four largest |
+| the seat | the biggest bucket gets a slot anyway, and two of them when it is most of the sleeve |
+| `characterise()` | each bucket as a colour you can paint with, keeping its own hue **and its own tone** |
 
-Four raw buckets are four unrelated hues, and a surface wearing all of them
-is a swatch book rather than a record. The dominant keeps its own hue exactly;
-the other three become its shades.
+**The ramp is four colours off the cover, not four shades of one.** There
+used to be a fourth step, `harmonise()`, which folded every stop to within
+26° of the dominant and laid them out on a fixed 0.50 → 0.70 lightness ramp,
+on the argument that four unrelated hues are a swatch book rather than a
+record. It cost more than it bought: a sleeve that is black with an electric
+blue slash came back as four blues, and the thing that makes that sleeve
+*that sleeve* — the black — had been thrown away before anything was drawn.
+
+The discipline that replaced it is tonal rather than chromatic. The stops
+carry the cover's own distribution, so they hold together because they **are**
+the cover, not because they were folded onto one hue.
+
+### Which four, and why not the four biggest
+
+`weigh()` is the answer to a screen that kept coming out grey off covers that
+are not.
+
+The obvious rule — the four buckets covering the most of the frame — breaks
+on most sleeves, because the colour of a record is usually a *minority* of
+its pixels. A white sleeve with a fire on it quantises to 52% white, 24% grey
+and 6% orange; a black one with a blue glow to 48% black, 29% near-black and
+2.5% blue. Coverage gives every slot to the achromatic buckets and **throws
+the only colour on the cover away**. Three covers in a row rendered as
+greyscale screens that way.
+
+So each bucket is scored, and the four best win:
+
+| | |
+|---|---|
+| coverage | square-rooted — a colour covering a tenth of the frame is worth a third of one that fills it, not a tenth |
+| chroma | max-minus-min on the raw channels, **not** HSL saturation: `#020101` is 33% saturated by that measure and black to the eye |
+| lightness | a window that collapses at both ends, so near-white and near-black lose to anything with colour in it and still sort sensibly against each other |
+
+The 0.05 chroma floor is what keeps a genuinely monochrome sleeve ordered by
+coverage rather than by rounding noise; such a cover still comes out as four
+greys, because `characterise()` leaves a neutral bucket neutral.
+
+### The seat: what the cover is *made of*
+
+Weight answers "what colour is this record". The other half of the question
+is "and what is it mostly made of", and the blue sleeve above is where that
+shows: weight alone returns four blues — correct about the colour, nothing
+like looking at the cover, which is half pure black.
+
+So the biggest bucket takes one of the four slots whatever its weight, and
+**two of them past 55% coverage**. That second seat is the only way a
+four-colour ramp can express proportion: a sleeve nine tenths of one tone
+takes half the ramp with it, so half of whatever is drawn is that tone. The
+same stop appearing twice is deliberate, not a bug.
+
+| cover | ramp |
+|---|---|
+| black with a blue slash | blue, pale blue, slate, **black** |
+| 90% black with a red insect | red, orange-red, **black, black** |
+| white with a fire on it | orange, tan, dark brown, **near-white** |
+| a greyscale photograph | four greys |
+
+### `characterise()`: hue kept, tone kept, colour boosted
+
+Each chosen bucket becomes a paintable colour without losing what it was:
+
+- a **near-neutral** bucket (raw chroma under 0.09) stays neutral and stays
+  where it is on the scale — only the last few percent at each end are
+  clamped off, so `#000000` is still a mark on a wallpaper and `#FFFFFF` is
+  still a surface. Inventing a hue for it would be a colour that is not in
+  the artwork; lifting it to a mid-grey would be a different record.
+- a **colourful** bucket keeps its hue exactly and gets its saturation pushed
+  up — more so for the leading one. That boost is what lets a blue covering
+  2% of the frame hold its own against the half of the sleeve that is black.
+  Its tone is kept too, inside 0.30–0.78 so a 2px stroke in it still reads.
+
+  The boost is the better of a multiple of what the bucket had and a floor
+  that climbs with **chroma squared**. The floor is what a *second* colour
+  needs: a cover with a cyan sky and a red shirt quantises the red to 66%
+  saturation against the sky's 71%, and a multiplier alone left it visibly
+  duller than the cyan beside it. Squaring keeps that same floor from
+  inflating a sepia photograph into an orange one — the evidence of colour
+  has to be strong before it climbs at all.
+
+**A stop can therefore be near-black or near-white, and a consumer has to
+know what it is doing with it.** `qml/common/ColorUtils.qml` holds the two
+conversions, and the difference between them is the difference between
+*seen* and *read*:
+
+| | |
+|---|---|
+| `mark(c, light)` | decoration — a wave strand, a glow, the braid. A no-op on dark. On pale: saturation pushed hard, lightness barely moved. |
+| `ink(c, light)` | text — a heading, the artist line, the temperature. On dark: lifted clear of the plate. On pale: deepened, because 11px of uppercase has a contrast floor to clear. |
+
+Standby maps both once, into `markStops` and `inkStops`, rather than at each
+of the dozen bindings. The aurora's fields and the music card's rings take
+the raw stops and convert nothing: the dark ground is what the ramp is laid
+out for.
+
+**The light variant's mud came from using the text conversion for both.**
+HSL darkening is what mud *is*: dropping lightness without adding chroma
+walks a colour toward grey. A sleeve that is one vivid orange — `#F95C06` at
+98% coverage — came out of it brown, and the wave off that record looked
+nothing like the record. The same orange at 45% lightness and full
+saturation still reads as a mark on cream; it just cannot be used for 11px
+type, which is why there are two functions and not one compromise.
+
+### How much colour, and how dark — `chromaMass` and `tone`
+
+Two numbers alongside the ramp, summed over **all six** buckets and not just
+the four that are kept: coverage-weighted chroma and coverage-weighted
+lightness. 0.02 and 0.04 for a black sleeve with a red insect on it; 0.29 and
+0.31 for a gold one.
+
+Only the aurora reads them, and they are the difference between a screen that
+is red and a screen that is **red and dark**. The dominant being red says
+nothing about how much red is on the sleeve, so taken alone it painted a
+90%-black cover as a wash of red across the whole screen. `tone` sets where
+the ground sits in its range, and `chromaMass` how much of the fields'
+declared opacity is actually spent — so a cover with almost no colour on it
+gets a near-black ground with a small amount of red in it, and a poster gets
+the picture it always had.
+
+They are deliberately *not* part of the sweep. The stops travel across the
+screen on a track change because there is a ramp for them to travel along; a
+single number has nowhere to go, so the aurora eases its own copy over the
+same 2.4 seconds.
 
 ### The sweep
 
@@ -118,11 +240,33 @@ whole 2.4 seconds — which is exactly the bug that made the first version snap.
 ### What the colour actually touches
 
 The aurora, the wave, the sleeve's glow — and in the column, **only the ink**.
-The cards stay `@cardBg@` black behind the 2px `@cardBorder@`, the same plate
-the desktop clock and calendar widgets use, so text contrast never depends on
-how bright a cover is. Each card takes a different stop as its accent, so the
+The cards stay `@cardBg@` behind the 2px `@cardBorder@`, the same plate the
+desktop clock and calendar widgets use, so text contrast never depends on how
+bright a cover is. Each card takes a different stop as its accent, so the
 headings, the temperature, the event times and the icons walk down the palette
 from top to bottom: the column is a ramp without anything being painted.
+
+### The light variant is a different picture, not a different palette
+
+This is the one surface in the shell that cannot be themed by handing it
+polarity-correct colours, because **it does not take a ground from the
+palette at all** — it paints one out of the record. So it reads
+`@themeIsLight@` (see `docs/theming.md`) and inverts:
+
+| | dark | light |
+|---|---|---|
+| ground | the dominant hue at 3–10% lightness | the same hue at 88–95% |
+| the three fields | full strength | a lighter touch at the same `chromaMass` |
+| the left wash | black, so the cards have something quiet to sit on | **white**, same job |
+| the wave | the stops as they are | the stops brought down by `ColorUtils.ink()` |
+| the wave's lit core | near-white | near-black |
+| the cards | `@cardBg@` at 70% | 93%, with a firmer edge — 70% cream over a pale album ground is a tinted rectangle, not a card |
+| the column's ink, the artist line, the braid | the stops | `ink()` again, once, in `Standby.inkStops` |
+| the sleeve's glow | the accent | `ink()` — but the grooves keep the raw accent, because they are cut into a record that is near-black in both variants |
+
+Left alone, light was the worst of both: a near-black screen wearing
+near-black ink, because `@clockColor@` is `base05` and `base05` in light is
+`#403C3D`. The title of the track was invisible on it.
 
 ## The wave
 
@@ -253,9 +397,18 @@ everyone else's business too.
 |---|---|
 | **Toasts** | Silenced. `ControlPanel` gates `onPosted` on `standbyActive`. |
 | **The control panel** | Dismissed, exactly as it is on the lock — an open panel under an opaque screen is a surface nobody can see or reach, still polling. |
-| **The music card** | Hidden, which stops `cava`, the 30Hz wave ring, the spin and the position poll. Every timer on that card is already gated on `visible`; taking the window down takes all of them with it. A card animating behind something nobody can see through is pure heat. |
+| **The music card** | Hidden for as long as the surface is UP (`surfaceUp`, not `shown` — see below), which stops `cava`, the 30Hz wave ring, the spin and the position poll. Every timer on that card is already gated on `visible`; taking the window down takes all of them with it. A card animating behind something nobody can see through is pure heat. |
 | **The lock** | Wins. Standby hides itself when the lock engages. |
 | **darkman** | Takes it down before restarting the shell at sunrise/sunset, and puts `mode default` and `hide_cursor 0` back itself. |
+
+`surfaceUp` and not `shown` for the music card, and the distinction is the
+same one the fade is built on: `shown` means *this screen owns the keyboard
+and sway's mode*, `surfaceUp` means *this screen is on the glass*. `shown`
+flips the instant you touch the mouse, which used to put the card's window
+back up — a map, a `cava`, a 30Hz ring and a spin, all starting at once —
+inside the 320ms the screen above it was still dissolving. The control panel
+stays on `shown`, deliberately: its gate is about who owns the mode, and
+standby gives that back at `shown`.
 
 The toast one is a design decision rather than a technical one. Both are
 overlay surfaces, so a toast would be perfectly visible — but a toast flies in
@@ -296,7 +449,48 @@ does not dissolve, it vanishes. The window tracks `surfaceUp` instead —
 `shown` OR a short linger timer — which is the same dance `Lock.qml` does
 with `unlocking`.
 
-The two directions are deliberately different lengths:
+### The surface goes up before the picture does
+
+Mapping a 2880x1800 layer surface costs two spikes, and neither of them
+belongs in a dissolve. Measured with `QSG_RENDER_TIMING=1` over the render
+fixture at panel resolution, against 14ms for an ordinary frame:
+
+| | |
+|---|---|
+| at the map | ~55ms, nearly all `sync` — the scene graph for the whole screen, the column's glyph atlases, the album texture |
+| ~120ms later | ~50ms, nearly all `render` — the pipeline for every material on the surface, built the first time that material is drawn |
+
+Both used to land inside the first fifth of the fade-in. A 900ms animation
+that begins by dropping half a dozen frames reads as lag for its whole
+length, however smooth the rest of it is — which is exactly what "the fade is
+a bit laggy" was.
+
+So the window is raised at once and the picture is held at `warmOpacity` for
+**320ms** before the fade starts. Both spikes land against a window nobody
+can see through, and the fade then runs at a flat 2–3ms of render per frame.
+
+`warmOpacity` is 5% and **not zero, nor nearly zero**: Qt skips a subtree
+whose *effective* opacity is under 0.001, and effective is the trap — the
+opacities multiply, so a warm frame at a thousandth puts the aurora's fields
+(0.2 of their parent) under the line and leaves their pipelines to be built
+in the fade after all. The spike then moves later and grows: 50ms at 5%,
+100ms at 1.2%.
+
+### Focus mode is cleared as a reset, not as a movement
+
+`takeDown()` does not clear it. Clearing focus mode starts a 620ms layout
+animation — the sleeve, the wave's span and the words all travelling back to
+where they sit with the column up — underneath a 320ms dissolve. In full
+view, that reads as the picture collapsing rather than as the screen leaving:
+dismiss the screen while the record has the whole width and it would **walk
+back to the widget position as it faded**.
+
+So the reset happens when the linger expires and nobody can see the surface,
+with the `Behavior on focusT` disabled (`clearFocus()`), and again on the way
+back up — which covers the one race between them, a reveal landing inside the
+third of a second the last surface is still fading.
+
+The two fade directions are deliberately different lengths:
 
 | | |
 |---|---|

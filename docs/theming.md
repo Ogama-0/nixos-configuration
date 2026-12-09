@@ -205,6 +205,36 @@ Two token rules that cost real time:
   light, so "ink" is `base00` in one variant and `base07` in the other. One
   fixed slot cannot mean the same thing in both.
 
+### `@themeIsLight@`, the one token that is not a colour
+
+It substitutes the QML literal `true` or `false`, and it exists for exactly
+one surface: **the standby screen builds its own ground out of the album art**
+(`qml/standby/AuroraBackground.qml`) rather than taking one from the palette,
+so no colour it is handed can tell it which way up the desktop is. Light is
+not a different palette there, it is a different picture: a pale ground, the
+album's colours brought *down* onto it instead of lifted off a near-black
+one, and a near-black wave core where dark has a near-white one.
+
+**It is not a general escape hatch, and reaching for it is almost always the
+wrong answer.** A surface whose polarity shows up only in its colours takes
+polarity-correct colours and asks nothing — that is the whole design of this
+file, and `@onAccentInk@` and `@capsuleFill@` are what it looks like when
+done properly. Use this only where a surface genuinely has to be two
+*designs*, as the lockscreen already is with `LockDark`/`LockLight`.
+
+The conversions that *are* shared live in `qml/common/ColorUtils.qml`:
+`mark(colour, light)` and `ink(colour, light)` take an album stop and put it
+on the ground it will be seen (decoration) or read (text) against. A caller
+hands every colour through one of them unconditionally rather than writing
+`light ? x : y` at thirty call sites and forgetting one.
+
+They are two functions on purpose. Text needs contrast, which on a pale
+ground means darkening — and HSL darkening without added chroma is exactly
+how a vivid orange becomes brown. Decoration needs none of that, so it keeps
+the cover's own lightness and gains saturation instead. One compromise used
+for both is a muddy wave or illegible headings, depending which way it
+leans.
+
 ## Gotchas already paid for
 
 **A green `nix flake check` does not mean your QML evaluates.** `flake check`

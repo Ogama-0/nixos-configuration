@@ -4,18 +4,31 @@ import QtQuick.Layouts
 // The one card shape the standby column is made of, and it is the desktop's
 // own: @cardBg@ at radius 40 behind a 2px @cardBorder@, exactly what
 // Clock.qml and Calendar.qml draw. Nothing here is tinted by the music -
-// the plate stays black so the ink's contrast never depends on which record
-// is playing.
+// the plate stays the palette's own ground so the ink's contrast never
+// depends on which record is playing.
 //
 // What the music does colour is `accent`, which the column hands down one
 // stop per card (see Standby.qml): the heading, and whatever the card's own
-// contents choose to paint with it. Four flat black plates whose ink walks
-// down the palette, rather than four coloured plates.
+// contents choose to paint with it. Four flat plates whose ink walks down
+// the palette, rather than four coloured plates.
 Item {
     id: root
 
-    // This card's stop of the swept palette.
+    // This card's stop of the swept palette - handed down already corrected
+    // for the ground it will be read on (see Standby.qml's inkStops).
     property color accent: "@uiAccent@"
+
+    // Which way up the desktop is, from @themeIsLight@.
+    //
+    // The plate is the same token in both variants; what is not the same is
+    // the ground under it. On the dark one @cardBg@ is 70% black over a
+    // near-black aurora and the card is a plate. On the light one it is 70%
+    // cream over a PALE album ground, which lets the album's tint straight
+    // through it - four tinted rectangles with a hairline round them rather
+    // than four cards. So light gets more of the plate and a firmer edge.
+    readonly property bool light: @themeIsLight@
+    readonly property color plateBase: "@cardBg@"
+    readonly property color edgeBase: "@cardBorder@"
     // Empty hides the heading row entirely rather than leaving its margin.
     property string heading: ""
     // The real total, when the card is showing fewer rows than exist. Shown
@@ -32,9 +45,13 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 40
-        color: "@cardBg@"
+        color: root.light ? Qt.rgba(root.plateBase.r, root.plateBase.g,
+                                    root.plateBase.b, 0.93)
+                          : root.plateBase
         border.width: 2
-        border.color: "@cardBorder@"
+        border.color: root.light ? Qt.rgba(root.edgeBase.r, root.edgeBase.g,
+                                           root.edgeBase.b, 0.42)
+                                 : root.edgeBase
     }
 
     RowLayout {

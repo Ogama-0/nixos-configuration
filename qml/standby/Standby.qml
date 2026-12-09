@@ -94,10 +94,6 @@ Scope {
         // that caused it - see armGuard().
         function hide(): void {
             if (root.transportGuard) return;
-            // takeDown(), not `wanted = false`: focus mode has to be cleared
-            // as well, or collapsing the column with Escape and then leaving
-            // by a key this one handles brings the NEXT reveal up with no
-            // column at all.
             root.takeDown();
         }
 
@@ -128,9 +124,29 @@ Scope {
     // Named takeDown and not dismiss: the IpcHandler below exposes a
     // `dismiss` of its own, and `root.dismiss()` inside it is a question
     // nobody should have to answer.
+    //
+    // It does NOT clear focus mode, and that is the fix for the one thing
+    // the fade-out used to do wrong. Clearing it here starts a 620ms layout
+    // animation underneath a 320ms dissolve: the sleeve, the wave and the
+    // words travel back across the screen into the positions they hold with
+    // the column up, in full view, while the screen is leaving. It reads as
+    // the picture collapsing rather than as the screen going. clearFocus()
+    // below does it as a snap instead, once nobody can see the surface.
     function takeDown() {
         root.wanted = false;
+    }
+
+    // The state reset, as a reset: no easing, whatever the Behavior would
+    // otherwise do. Called when the surface is genuinely gone (the linger
+    // has expired) and again on the way back up, which covers the one race
+    // between them - a reveal inside the third of a second the old surface
+    // is still fading would otherwise come back collapsed.
+    property bool snapFocus: false
+    function clearFocus() {
+        root.snapFocus = true;
         root.focusMode = false;
+        root.focusT = 0;
+        root.snapFocus = false;
     }
 
     // Entering and leaving `modes.standby`, which is where the arrows, space
@@ -177,10 +193,62 @@ Scope {
     property bool lingering: false
     readonly property bool surfaceUp: root.shown || root.lingering
 
+    // ── the warm frame ───────────────────────────────────────────────────
+    //
+    // The window goes up a third of a second before the picture does, and
+    // that pause is the whole difference between a dissolve and a stutter.
+    //
+    // Putting a 2880x1800 layer surface on screen is not free, and it is not
+    // one cost but two. Measured with QSG_RENDER_TIMING over the render
+    // fixture at panel resolution, against 14ms for an ordinary frame:
+    //
+    //   at the map     ~55ms, nearly all of it `sync` - the scene graph for
+    //                  the whole screen, the glyph atlases for the column,
+    //                  the album texture
+    //   ~120ms later   ~50ms, nearly all of it `render` - the pipeline for
+    //                  every material on the surface, built the first time
+    //                  that material is actually drawn
+    //
+    // Both of those used to land inside the first fifth of the fade-in,
+    // which is the worst place on the timeline for them: the dissolve begins
+    // by dropping half a dozen frames, and a 900ms animation that starts
+    // badly reads as lag for its whole length however smooth the rest of it
+    // is.
+    //
+    // So the surface is raised at once and the picture is held at nothing
+    // for 320ms, comfortably past the second spike. Both land against a
+    // window nobody can see through, and the fade then runs at a flat 2-3ms
+    // of render per frame from its first frame to its last.
+    property bool warming: false
+    Timer {
+        id: warmTimer
+        interval: 320
+        onTriggered: root.warming = false
+    }
+
+    // NOT zero - and not nearly zero either.
+    //
+    // Qt treats a subtree whose effective opacity is under 0.001 as blocked
+    // and skips it outright, which would skip exactly the work this exists
+    // to do early. EFFECTIVE is the trap: the opacities multiply, so a warm
+    // frame at a thousandth puts the aurora's fields (0.2 of their parent)
+    // under the line and leaves their pipelines to be built in the fade
+    // after all. Measured, the second spike both moves later and grows: 50ms
+    // at 5%, 100ms at 1.2%.
+    //
+    // 5% of a picture whose ground is 7% grey, for a third of a second, on a
+    // desktop nobody is sitting at.
+    readonly property real warmOpacity: 0.05
+
     Timer {
         id: lingerTimer
         interval: root.fadeOutMs + 60
-        onTriggered: root.lingering = false
+        // `lingering` first: clearFocus snaps rather than eases only while
+        // the surface is down, and surfaceUp is what tells it that.
+        onTriggered: {
+            root.lingering = false;
+            root.clearFocus();
+        }
     }
 
     // A fresh process starts with `shown` false, so onShownChanged never
@@ -196,7 +264,19 @@ Scope {
         if (root.shown) {
             lingerTimer.stop();
             root.lingering = false;
+            root.warming = true;
+            warmTimer.restart();
+            // The linger may still have been running, in which case focus
+            // mode has not been cleared yet. Snapped here, before the fade
+            // starts, so the screen comes back the way it always comes back:
+            // with the column up.
+            root.clearFocus();
         } else {
+            // Dismissed inside the warm frame - rare, but it must not leave
+            // `warming` set, or the next reveal starts with the picture up
+            // and no fade at all.
+            root.warming = false;
+            warmTimer.stop();
             root.lingering = true;
             lingerTimer.restart();
         }
@@ -306,6 +386,78 @@ Scope {
     readonly property color sweptAccent: root.art ? root.art.sweptAccent : "@uiAccent@"
     readonly property var shuffled: root.art ? root.art.shuffled : []
 
+    // How much colour is on the cover, and how dark it is. Straight through
+    // to the aurora, which is the only thing that reads them - see
+    // AuroraBackground, where they decide the ground rather than the stops.
+    readonly property real chromaMass: root.art ? root.art.chromaMass : 0
+    readonly property real tone: root.art ? root.art.tone : 0.5
+
+    // Which way up the desktop is, from @themeIsLight@ - the one token that
+    // is not a colour (lib/qml-theme.nix says why). This surface needs it
+    // where no other does, because it does not take a ground from the
+    // palette at all: it paints one out of the record, and so it is the one
+    // place a polarity-correct colour cannot be handed down from Nix.
+    readonly property bool lightVariant: @themeIsLight@
+
+    ColorUtils { id: colours }
+
+    // The ramp twice over, because this surface does two different things
+    // with the album's colours and they want opposite treatments on a pale
+    // ground (both are no-ops in dark - see ColorUtils):
+    //
+    //   inkStops    TEXT. The column's headings, the temperature, the event
+    //               times, the artist line. Deepened, because it has a
+    //               contrast floor to clear.
+    //   markStops   DECORATION. The wave's strands, the sleeve's glow, the
+    //               braid. Kept at the cover's own lightness and saturated
+    //               hard, because it has only to be seen - and because
+    //               dragging a vivid orange down far enough to be legible as
+    //               11px type is how you get a brown wave off an orange
+    //               record.
+    //
+    // Mapped here, once, rather than at each of the dozen bindings below:
+    // the one call site that got forgotten would be invisible until someone
+    // switched theme at sunrise.
+    readonly property var inkStops:
+        root.stops.map(c => colours.ink(c, root.lightVariant))
+    readonly property color inkAccent: colours.ink(root.sweptAccent, root.lightVariant)
+
+    readonly property color markAccent: colours.mark(root.sweptAccent, root.lightVariant)
+    readonly property var markShuffled:
+        root.shuffled.map(c => colours.mark(c, root.lightVariant))
+
+    function inkStopAt(i) {
+        return root.inkStops.length > i ? root.inkStops[i] : "@uiAccent@";
+    }
+
+    // ── the arrival ──────────────────────────────────────────────────────
+    //
+    // Which notification just landed, handed to NotifList so that exactly
+    // one plate plays the 900ms fade-and-settle - the column's answer to a
+    // toast, and the only thing on this screen allowed to move in response
+    // to an event (toasts themselves are suppressed while it is up; see
+    // ControlPanel.onPosted).
+    //
+    // It has to be an identity and not "the list changed": with a JS array
+    // as a Repeater's model every delegate is destroyed and rebuilt whenever
+    // anything arrives, so an animation that ran on creation would replay
+    // for the whole column every time.
+    //
+    // This was referenced by the binding below and never declared, which in
+    // QML is not an error - the binding quietly assigned `undefined`, no uid
+    // ever matched, and the arrival animation had simply never played. The
+    // only outward sign was one line on every start of the shell:
+    //
+    //     Unable to assign [undefined] to QString
+    property string arrivedUid: ""
+
+    Connections {
+        target: root.notifications
+        function onPosted(record) {
+            root.arrivedUid = record && record.uid ? record.uid : "";
+        }
+    }
+
     // ── transport ────────────────────────────────────────────────────────
     //
     // Fired optimistically: at the end of a playlist Deezer simply no-ops
@@ -385,6 +537,11 @@ Scope {
             AuroraBackground {
                 anchors.fill: parent
                 stops: root.stops
+                // What the ground is made of, as opposed to what is drawn on
+                // it: a black sleeve with a red insect on it gets a black
+                // screen with red in it, not a red one.
+                chromaMass: root.chromaMass
+                tone: root.tone
                 // surfaceUp, not shown: these keep moving THROUGH the
                 // fade-out. Stopping them the moment `shown` flips freezes
                 // the picture and then dissolves a still, which is a
@@ -461,7 +618,10 @@ Scope {
                 // built with the PanelWindow at shell startup, so the old
                 // Component.onCompleted ran while the surface was hidden and
                 // every actual reveal after that was a hard cut.
-                opacity: root.shown ? 1 : 0
+                //
+                // The middle case is the warm frame: up, drawn, and not yet
+                // visible - see root.warmOpacity.
+                opacity: root.shown ? (root.warming ? root.warmOpacity : 1) : 0
 
                 Behavior on opacity {
                     NumberAnimation {
@@ -582,7 +742,17 @@ Scope {
                     x: stage.stageCentre - width / 2
                     y: surface.height * 0.40 - height / 2
                     artUrl: root.artUrl
-                    accent: root.sweptAccent
+                    // The grooves and the transport glyph are cut into a
+                    // near-black record in BOTH variants, so they take the
+                    // dark-ground ink whichever variant this is - `false`
+                    // here is the ground, not the theme. A dominant that is
+                    // itself dark (ArtPalette keeps a stop's own tone now)
+                    // would otherwise cut black grooves into a black disc.
+                    accent: colours.ink(root.sweptAccent, false)
+                    // The glow is thrown onto the SCREEN's ground and
+                    // follows the variant instead - as a mark, not as ink:
+                    // it is a glow, nobody reads it.
+                    glowColor: root.markAccent
                     playing: root.playing
                     active: root.surfaceUp && surface.isPrimary
 
@@ -599,11 +769,11 @@ Scope {
                     x: stage.stageCentre - width / 2
                     y: surface.height - height - 44 * stage.ui
                     width: Math.min(820 * stage.ui, stage.stageSpan * 2)
-                    accent: root.sweptAccent
+                    accent: root.inkAccent
                     player: root.activePlayer
                     remote: root.remote
                     position: root.livePosition
-                    strands: root.shuffled
+                    strands: root.markShuffled
                     playing: root.playing && root.shown && surface.isPrimary
                     uiScale: stage.ui
 
@@ -649,11 +819,11 @@ Scope {
                     // are the two elastic boxes, in that order of priority.
                     StandbyCard {
                         Layout.fillWidth: true
-                        accent: root.stops.length > 0 ? root.stops[0] : "@uiAccent@"
+                        accent: root.inkStopAt(0)
 
                         StandbyClock {
                             Layout.fillWidth: true
-                            accent: root.stops.length > 0 ? root.stops[0] : "@uiAccent@"
+                            accent: root.inkStopAt(0)
                             active: root.shown && surface.isPrimary
                             tempC: root.tempC
                             place: root.place
@@ -667,12 +837,12 @@ Scope {
                         Layout.fillWidth: true
                         heading: "Next up"
                         countLabel: events.total > 2 ? "2 of " + events.total : ""
-                        accent: root.stops.length > 1 ? root.stops[1] : "@uiAccent@"
+                        accent: root.inkStopAt(1)
 
                         EventList {
                             id: events
                             Layout.fillWidth: true
-                            accent: root.stops.length > 1 ? root.stops[1] : "@uiAccent@"
+                            accent: root.inkStopAt(1)
                             calendar: root.calendar
                         }
                     }
@@ -692,13 +862,13 @@ Scope {
                         visible: notifs.total > 0
                         heading: "Notifications"
                         countLabel: notifs.total > notifs.shown ? notifs.total.toString() : ""
-                        accent: root.stops.length > 2 ? root.stops[2] : "@uiAccent@"
+                        accent: root.inkStopAt(2)
 
                         NotifList {
                             id: notifs
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            accent: root.stops.length > 2 ? root.stops[2] : "@uiAccent@"
+                            accent: root.inkStopAt(2)
                             server: root.notifications
                             arrivedUid: root.arrivedUid
                             active: root.shown && surface.isPrimary
@@ -726,13 +896,13 @@ Scope {
                         visible: windows.total > 0
                         heading: "Open"
                         countLabel: windows.total > windows.shown ? windows.total.toString() : ""
-                        accent: root.stops.length > 3 ? root.stops[3] : "@uiAccent@"
+                        accent: root.inkStopAt(3)
 
                         WindowList {
                             id: windows
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            accent: root.stops.length > 3 ? root.stops[3] : "@uiAccent@"
+                            accent: root.inkStopAt(3)
                             // isPrimary too: the column is not drawn on a
                             // secondary output, and an ungated refresh here
                             // is a `swaymsg -t get_tree` per screen.
@@ -757,7 +927,13 @@ Scope {
 
     // The collapse, eased here rather than in each consumer so the column,
     // the sleeve and the wave's span are all reading one number.
+    //
+    // Only while someone can see it, though. Escape is a gesture and gets
+    // its 620ms; the reset that happens when the screen goes is not, and
+    // easing that one is what dragged the whole stage back across a screen
+    // that was in the middle of dissolving. See clearFocus().
     Behavior on focusT {
+        enabled: root.surfaceUp && !root.snapFocus
         NumberAnimation { duration: 620; easing.type: Easing.InOutQuad }
     }
     onFocusModeChanged: root.focusT = root.focusMode ? 1 : 0

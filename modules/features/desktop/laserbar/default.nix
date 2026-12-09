@@ -245,6 +245,11 @@ in
                 lockscreenImage = "${config.home.homeDirectory}/nixos-configuration/assets/lockscreen/nausicaa.png";
                 # The one line that decides the desktop's second colour. qml-theme.nix
                 # derives @uiAccent@, @tempColor@ and @msgAccent@ from it.
+                # The one non-colour token: which way up this tree is. Only the
+                # standby screen reads it, because it is the only surface that
+                # builds its own ground out of the album instead of taking one
+                # from the palette - see qml/standby/AuroraBackground.qml.
+                themeIsLight = if variant == "light" then "true" else "false";
                 accent = accentFor variant;
                 onAccentInk = onAccentInkFor variant;
                 accentLineColor = accentLineFor variant;

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "common"
 import "desktopwidgets"
 
 // The desktop music CARD - Music.qml, not the bar's MusicWidget. Every other
@@ -31,6 +32,22 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         mask: Region {}
         WlrLayershell.layer: WlrLayer.Background
+    }
+
+    // The card's colours come from the session's one reader in the real
+    // shell; the fixture makes its own. `coverPalette` on the card is
+    // READ-ONLY - it is derived from this - so a fixture that assigns a
+    // literal list of colours does not render, it fails to load.
+    //
+    // The image is three quarters pure black with one warm patch, which is
+    // the case the palette is built around: by coverage its four stops are
+    // black, near-black and two greys, and the rings come out a greyscale
+    // stack off a cover that is not. What to look for now is that the stack
+    // is not ONE colour either - warm at the lead, near-black where the
+    // cover is, because the ramp carries the sleeve's own spread.
+    ArtPalette {
+        id: art
+        artUrl: "file:///home/ogama/nixos-configuration/assets/firefox-assets/Laylow2.png"
     }
 
     // Stands in for an MprisPlayer. Music.qml only ever reads these.
@@ -67,10 +84,8 @@ Scope {
         // that the rings visibly deform instead of sitting as circles.
         remoteLevels: [12, 48, 90, 64, 30, 76, 95, 52, 18, 66,
                        22, 58, 84, 40, 70, 28, 88, 44, 60, 34]
-        // A four-colour palette, the longest case, so the gradient sweep has
-        // every stop populated. Drawn from the Jinx artwork the dark
-        // lockscreen uses.
-        coverPalette: ["#FF2E86", "#33E6D8", "#FFB23D", "#F3F0EA"]
+        art: art
+        artUrl: art.artUrl
     }
 
     // The playhead, set after load rather than as a binding on the Music

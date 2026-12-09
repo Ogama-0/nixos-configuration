@@ -48,6 +48,21 @@ so the wave reads `remoteLevels` instead of `cava` — there is no pipewire in
 there, and a fixture that depended on one would render a flat wave and call
 it a pass.
 
+Its `artUrl` points at a real image in `assets/`, and at that one
+deliberately: three quarters of it is pure black with one warm patch. Sorted
+by coverage its four stops come back black, near-black and two greys, which
+is the whole case `ArtPalette.weigh()` exists for — so a grey render of this
+fixture is a regression, not a dark cover. Run it in **both** variants
+(`LASERBAR_VARIANT=light`): light is a different picture here, not the same
+one in other colours.
+
+Two things on that screen are animations a single screenshot cannot see — the
+fade and the collapse. Both can still be rendered by giving the fixture its
+own clock: `laserbar-preview.sh` reveals one second after the shell loads and
+grims one second after that, so a `Timer { interval: 1900 }` that calls
+`standby.takeDown()` puts the screenshot about 100ms into the fade-out. That
+is how "focus mode must not unwind under the fade" was checked.
+
 It is also worth running the entry the script calls `real`:
 
     scripts/laserbar-preview.sh real /tmp/out.png

@@ -18,11 +18,25 @@ Scope {
     // The real shell hands this down from its one session-wide reader; the
     // fixture makes its own so the colour path is exercised rather than the
     // no-art fallback.
-    ArtPalette { id: art }
+    //
+    // Pointed at a real image, and at that one deliberately: it is three
+    // quarters pure black with one warm patch in it, which is the whole
+    // case the palette is built around. Sorted by coverage the four stops
+    // come back black, near-black and two greys, and the screen is grey
+    // whatever is on the sleeve. By weight the brown leads - and because the
+    // biggest bucket keeps its seat, the black is still half the ramp, which
+    // is what that cover actually looks like.
+    ArtPalette {
+        id: art
+        artUrl: "file:///home/ogama/nixos-configuration/assets/firefox-assets/Laylow2.png"
+    }
 
     Standby {
         id: standby
         art: art
+        // Standby hands this to the Sleeve; the reader above is what colours
+        // everything else. Both come from shell.qml in the real session.
+        artUrl: art.artUrl
 
         activePlayer: QtObject {
             property bool isPlaying: true

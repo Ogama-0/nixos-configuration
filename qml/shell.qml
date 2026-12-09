@@ -116,7 +116,16 @@ Scope {
         art: art
         artUrl: shell.artUrl
         // The standby screen is opaque and covers this one; see Music.obscured.
-        obscured: standby.shown
+        //
+        // surfaceUp and NOT shown, which is the difference between "the
+        // standby screen owns the keyboard" and "the standby screen is on
+        // the glass". `shown` flips the instant it is dismissed, which put
+        // this card's window back up - a map, a cava, a 30Hz ring and a spin
+        // all starting at once - inside the 320ms the screen above it was
+        // still dissolving, and made the fade-out stutter at the one moment
+        // it is an answer to your hand on the mouse. It comes back when the
+        // screen has actually gone.
+        obscured: standby.surfaceUp
         activePlayer: mpris.player
         playerctlName: mpris.playerctlName
         remote: mpris.remote

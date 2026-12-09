@@ -141,6 +141,21 @@
   # wallpaper leaves base05 text floating on a mid-tone. Same lesson
   # @cardBg@'s consumers learned at 90%. Passed per variant.
   sheetBg ? "#CC${colors.base01}",
+  # Which polarity this tree is, as a QML boolean literal - "true" or
+  # "false", substituted into a `property bool` and NOT into a string
+  # comparison.
+  #
+  # The one token that is not a colour, and it exists because two surfaces
+  # genuinely have to be two designs rather than one design in two palettes.
+  # The standby screen is the worked example: it paints its own ground from
+  # the album rather than taking one from the palette, so "which way up is
+  # this variant" is not answerable from any colour it is handed. Everything
+  # else here stays the rule - a surface whose polarity shows up only in its
+  # colours takes polarity-correct colours and asks nothing.
+  #
+  # Defaulted to the dark answer, so the greeter and the lock variants - which
+  # render their own per-variant components anyway - need no change.
+  themeIsLight ? "false",
   # Basename, under $XDG_RUNTIME_DIR, of the file whose presence suspends the
   # idle timeouts. Declared by ogama.desktop.swayIdle.inhibitFlagName and
   # consumed by the control panel's idle tile, which is the only thing that
@@ -191,6 +206,7 @@ builtins.replaceStrings
     "@plateBg@"
     "@whereAmIBin@"
     "@sheetBg@"
+    "@themeIsLight@"
     "@idleInhibitFlag@"
     # Messages tokens. @msgHues@ is a comma-separated list, not a colour -
     # MessageHue.qml splits it. Named msg* and not hues/accent because this
@@ -247,6 +263,7 @@ builtins.replaceStrings
     "#12${colors.base05}"
     whereAmIBin
     sheetBg
+    themeIsLight
     idleInhibitFlag
     msgHues
     msgAccent

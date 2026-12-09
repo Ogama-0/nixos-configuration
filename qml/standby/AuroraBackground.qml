@@ -30,6 +30,40 @@ Item {
     // running behind a hidden surface (rule 1, docs/adding-a-bar-widget.md).
     property bool animating: true
 
+    // Which way up the desktop is, from @themeIsLight@ - the one token in
+    // lib/qml-theme.nix that is not a colour. This surface cannot infer its
+    // polarity from the palette it is handed, because it does not take a
+    // ground from the palette at all: it paints one out of the record. In
+    // light the whole picture inverts, and the album's colours come down
+    // onto a pale ground instead of up off a near-black one.
+    readonly property bool light: @themeIsLight@
+
+    // What the cover is like as a whole, from ArtPalette - how much colour
+    // is on it (0.02 for a black-and-white sleeve, 0.29 for a gold one) and
+    // how dark it is (0.04 to 0.84).
+    //
+    // They are here because the ground is the one thing on this screen that
+    // should NOT be a flat function of the dominant colour. A sleeve that is
+    // 90% black with a red insect on it was coming out as a red screen - the
+    // dominant was red, so everything was - when what it should look like is
+    // a black screen with red in it.
+    //
+    // Eased locally. ArtPalette deliberately refuses to animate these (the
+    // stops travel; a single number has nowhere to travel to), but a ground
+    // that steps to a new lightness on a track change is exactly the kind of
+    // movement this screen exists not to make.
+    property real chromaMass: 0
+    property real tone: 0.5
+
+    Behavior on chromaMass { NumberAnimation { duration: 2400; easing.type: Easing.InOutQuad } }
+    Behavior on tone { NumberAnimation { duration: 2400; easing.type: Easing.InOutQuad } }
+
+    // chromaMass as a 0..1 dial. 0.22 is about where a cover stops reading
+    // as "a dark photograph with something coloured in it" and starts
+    // reading as a poster - above that the fields are at full strength and
+    // this is the picture it always was.
+    readonly property real colourfulness: Math.min(1, root.chromaMass / 0.22)
+
     // A COLOUR, never the token string. Consumers read .r/.g/.b and
     // .hslHue off this; a string has none of them, so returning one draws
     // black and does it silently.
@@ -41,13 +75,40 @@ Item {
     }
 
     // The ground. Not black: a black screen with three coloured fields on it
-    // reads as a screensaver from 2003. Taking the cover's own hue down to 7%
-    // lightness keeps the whole surface one colour family, which is most of
-    // what makes it look designed rather than tinted.
+    // reads as a screensaver from 2003. Taking the cover's own hue to the
+    // very bottom (or, in light, the very top) of the lightness range keeps
+    // the whole surface one colour family, which is most of what makes it
+    // look designed rather than tinted.
+    //
+    // Both ends of it follow the sleeve rather than being fixed. A black
+    // cover gets a ground a third as light as a white one does, and a cover
+    // with no colour on it gets a near-neutral one instead of a wash of a
+    // hue that is barely in the artwork.
     readonly property color ground: {
         const c = root.stopAt(0);
-        return Qt.hsla(c.hslHue, Math.min(c.hslSaturation, 0.45), 0.07, 1);
+        // Light carries more of the hue at a shallower angle: at 90%
+        // lightness a quarter-saturated tint is indistinguishable from
+        // plain cream, and the point of the surface is that it is the
+        // colour of the record.
+        const sat = Math.min(c.hslSaturation, root.light ? 0.62 : 0.45)
+                    * (root.light ? 0.42 + 0.58 * root.colourfulness
+                                  : 0.30 + 0.70 * root.colourfulness);
+        const l = root.light ? 0.86 + 0.07 * root.tone
+                             : 0.03 + 0.07 * root.tone;
+        return Qt.hsla(c.hslHue, sat, l, 1);
     }
+
+    // How much of each field's declared opacity is actually used. A cover
+    // with next to no colour on it should not have three colour fields at
+    // full strength drifting across it; that is the other half of the black
+    // sleeve with the red insect.
+    //
+    // Light gets a lighter touch at the same colourfulness: a saturated
+    // field over a pale ground is a much louder mark than the same field
+    // over a near-black one.
+    readonly property real fieldStrength:
+        root.light ? 0.42 + 0.50 * root.colourfulness
+                   : 0.45 + 0.55 * root.colourfulness
 
     Rectangle {
         anchors.fill: parent
@@ -55,14 +116,23 @@ Item {
 
         // A long vertical lift under the fields, so the corners are not all
         // the same value. Cheap depth: one more gradient, no extra item.
+        // It lifts the TOP in both variants - light from above is the one
+        // thing that does not invert - which on the light ground means a
+        // wash of white rather than the dark foot the dark one gets.
         Rectangle {
             anchors.fill: parent
             opacity: 0.55
             gradient: Gradient {
                 orientation: Gradient.Vertical
-                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.05) }
+                GradientStop {
+                    position: 0.0
+                    color: root.light ? Qt.rgba(1, 1, 1, 0.5) : Qt.rgba(1, 1, 1, 0.05)
+                }
                 GradientStop { position: 0.55; color: "transparent" }
-                GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.35) }
+                GradientStop {
+                    position: 1.0
+                    color: root.light ? Qt.rgba(0, 0, 0, 0.09) : Qt.rgba(0, 0, 0, 0.35)
+                }
             }
         }
     }
@@ -85,7 +155,10 @@ Item {
             anchors.fill: parent
             antialiasing: true
             preferredRendererType: Shape.CurveRenderer
-            opacity: field.peakOpacity
+            // Scaled by how much colour the cover actually has - see
+            // fieldStrength. A field is a statement about the record, and a
+            // record with no colour on it has nothing to state.
+            opacity: field.peakOpacity * root.fieldStrength
 
             ShapePath {
                 strokeWidth: 0
@@ -184,16 +257,30 @@ Item {
         }
     }
 
-    // Two jobs in one gradient: it darkens the left quarter so the cards
-    // always have something to sit on whatever the fields are doing, and it
-    // lifts the right so the stage does not go flat.
+    // Two jobs in one gradient: it pushes the left quarter away from the
+    // fields so the cards always have something quiet to sit on whatever the
+    // fields are doing, and it keeps the stage end from going flat.
+    //
+    // Away from, not down: in light that means washing the left with the
+    // ground's own white rather than with black. Darkening it there would
+    // put cream cards with near-black ink on the one dim patch of a pale
+    // screen, which is the inversion this whole variant exists to undo.
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.46) }
-            GradientStop { position: 0.34; color: Qt.rgba(0, 0, 0, 0.12) }
-            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.06) }
+            GradientStop {
+                position: 0.0
+                color: root.light ? Qt.rgba(1, 1, 1, 0.52) : Qt.rgba(0, 0, 0, 0.46)
+            }
+            GradientStop {
+                position: 0.34
+                color: root.light ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.12)
+            }
+            GradientStop {
+                position: 1.0
+                color: root.light ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.06)
+            }
         }
     }
 }
