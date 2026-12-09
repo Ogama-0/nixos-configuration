@@ -12,6 +12,11 @@ import QtQuick.Particles
 Item {
     id: root
 
+    // Nothing here is ever meant to be seen with the bar down. The flare and
+    // the streak obey `collided` on their own; the particles need the Loader
+    // below (see it for why neither hiding nor stopping is enough).
+    visible: root.active
+
     required property bool active
     required property real meetX
     required property real panelWidth
@@ -30,7 +35,7 @@ Item {
         interval: root.collisionDelay
         onTriggered: {
             root.collided = true
-            clashEmitter.burst(50)
+            if (clashLoader.item) clashLoader.item.burst(50)
         }
     }
 
@@ -109,57 +114,78 @@ Item {
         }
     }
 
-    // Gated on `active`, and this is the single most expensive line on the
-    // bar to get wrong.
+    // The particle system exists ONLY while the bar is revealed, and it is
+    // built and torn down with it. This is the single most expensive thing on
+    // the bar to get wrong, in two different ways.
     //
-    // A running ParticleSystem advances its simulation EVERY FRAME whether or
-    // not an Emitter is emitting - `enabled: root.collided` below stops
+    // Cost: a running ParticleSystem advances its simulation EVERY FRAME
+    // whether or not an Emitter is emitting - `enabled: root.collided` stops
     // particles being born, not the system from ticking. The bar is a
-    // momentary surface that spends virtually all of its life hidden, so
-    // `running: true` kept its window permanently dirty and the compositor
-    // repainting it at the output's full refresh rate, forever.
+    // momentary surface that spends virtually all of its life hidden, so a
+    // permanently-running system kept its window dirty and the compositor
+    // repainting it at the output's full refresh rate, forever. Measured on
+    // the real tree, bar alone, nested at 2880x1800: 77% of a core at idle,
+    // 0% with the system gone. At 120Hz it was over a core and a half, and
+    // the first symptom was the WALLPAPER - its 1200ms transition is the only
+    // other thing that wants the GPU, and it ran at about 1fps because the
+    // bar had already taken the frame budget while invisible.
     //
-    // Measured on the real tree, bar alone, nested at 2880x1800: 77% of a
-    // core at idle with `true`, 0% with this. At 120Hz it was over a core and
-    // a half, and the first symptom was the WALLPAPER - its 1200ms transition
-    // is the only other thing that wants the GPU, and it ran at about 1fps
-    // because the bar had already taken the frame budget while invisible.
+    // Correctness: `running: false` stops the system TICKING, and an unticked
+    // ImageParticle node keeps whatever sprites it last drew. That left the
+    // burst painted on screen after the beams retracted; hiding the subtree
+    // instead only moved the artefact to the next reveal, where the stale
+    // node got one frame on screen before the restarted simulation cleared
+    // it. A node that was destroyed cannot be redrawn, so the Loader - not a
+    // `visible` or `running` binding - is what actually fixes it.
     //
-    // Stopping the system destroys the particles in flight, which is exactly
-    // right here: they only exist for 400ms after a collision that cannot be
-    // seen once the bar is down.
-    ParticleSystem {
-        id: clashSystem
-        running: root.active
+    // Discarding the particles in flight on hide is exactly right here: they
+    // only live 400ms after a collision that cannot be seen once the bar is
+    // down.
+    Loader {
+        id: clashLoader
+        active: root.active
+        sourceComponent: clashComponent
     }
 
-    Emitter {
-        id: clashEmitter
-        system: clashSystem
-        enabled: root.collided
-        x: flare.x + flare.width / 2
-        y: flare.y + flare.height / 2
-        emitRate: 18
-        lifeSpan: 400
-        lifeSpanVariation: 150
-        size: 6
-        sizeVariation: 3
-        endSize: 0
-        velocity: AngleDirection {
-            angle: 0
-            angleVariation: 360
-            magnitude: 140
-            magnitudeVariation: 80
+    Component {
+        id: clashComponent
+
+        Item {
+            function burst(count: int): void { clashEmitter.burst(count) }
+
+            ParticleSystem {
+                id: clashSystem
+            }
+
+            Emitter {
+                id: clashEmitter
+                system: clashSystem
+                enabled: root.collided
+                x: flare.x + flare.width / 2
+                y: flare.y + flare.height / 2
+                emitRate: 18
+                lifeSpan: 400
+                lifeSpanVariation: 150
+                size: 6
+                sizeVariation: 3
+                endSize: 0
+                velocity: AngleDirection {
+                    angle: 0
+                    angleVariation: 360
+                    magnitude: 140
+                    magnitudeVariation: 80
+                }
+            }
+
+            ImageParticle {
+                system: clashSystem
+                source: "qrc:///particleresources/glowdot.png"
+                color: "#FFFFFF"
+                colorVariation: 0.15
+                alpha: 0.9
+                alphaVariation: 0.1
+                entryEffect: ImageParticle.Fade
+            }
         }
-    }
-
-    ImageParticle {
-        system: clashSystem
-        source: "qrc:///particleresources/glowdot.png"
-        color: "#FFFFFF"
-        colorVariation: 0.15
-        alpha: 0.9
-        alphaVariation: 0.1
-        entryEffect: ImageParticle.Fade
     }
 }
