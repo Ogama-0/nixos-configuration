@@ -37,6 +37,10 @@
     immich.enable = true;
     jellyfin.enable = true;
     laSceneInterieure.enable = true;
+    # Runs alongside joplin on purpose: both stay up until the notes have
+    # been exported out of Joplin as Markdown and dropped into Nextcloud's
+    # Notes/ folder. Turn joplin.server.enable off afterwards.
+    nextcloud.enable = true;
     opencloud.server.enable = true;
     rustical.enable = true;
     statusPage.enable = true;

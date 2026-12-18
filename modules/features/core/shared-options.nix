@@ -51,6 +51,10 @@ let
               immich = "${HDD_app}/immich";
               qbittorrent = "${HDD_app}/qbittorrent";
               opencloud = "${HDD_app}/opencloud";
+              # Nextcloud's install tree, and its data directory with it
+              # (services.nextcloud.home defaults the latter to the former).
+              # Live tree only, not the backup one below: no borg job yet.
+              nextcloud = "${HDD_app}/nextcloud";
             };
             document = "${HDD_path}/document";
             immichExternalLibrary = "${HDD_path}/document/media/photos/immich_external_library";

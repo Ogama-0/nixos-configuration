@@ -31,7 +31,8 @@ let
   # its "verrou"/"entree" comment) — read again here, directly, so the
   # dashboard always names whatever commit is actually activated rather than
   # a value that could drift out of step with it.
-  lsiLocked = (builtins.fromJSON (builtins.readFile ../../../../flake.lock)).nodes.lsi-web-interface.locked;
+  lsiLocked =
+    (builtins.fromJSON (builtins.readFile ../../../../flake.lock)).nodes.lsi-web-interface.locked;
   lsiCommit = lsiLocked.rev;
   lsiBranch = lib.removePrefix "refs/heads/" (lsiLocked.ref or "main");
 in
@@ -329,6 +330,21 @@ in
         {
           name = "joplin";
           cmdline = [ "packages/server/dist/app\\.js" ];
+        }
+        {
+          # Nextcloud has no process of its own: it is PHP-FPM workers behind
+          # an nginx that exists only for it (see nextcloud.nix). comm is just
+          # "php-fpm" for every pool, so this has to match the cmdline, where
+          # the master carries its pool's config path
+          # (".../phpfpm-nextcloud.conf") and each worker carries
+          # "php-fpm: pool nextcloud".
+          #
+          # Unverified against the running system — this host has no php-fpm
+          # yet. After the first switch, confirm the group exists rather than
+          # assuming, since a matcher that matches nothing is silent:
+          #   ps -eo comm=,args= | grep php-fpm
+          name = "nextcloud";
+          cmdline = [ "php-fpm.*nextcloud" ];
         }
         {
           name = "rustical";

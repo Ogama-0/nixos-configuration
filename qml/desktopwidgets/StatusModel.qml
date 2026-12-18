@@ -72,6 +72,7 @@ Item {
         { key: "dev_wakapi",        label: "Wakapi",      promGroup: "wakapi" },
         { key: "files_qbittorrent", label: "qBittorrent", promGroup: "qbittorrent" },
         { key: "dev_joplin",        label: "Joplin",      promGroup: "joplin" },
+        { key: "dev_notes",         label: "Notes",       promGroup: "nextcloud" },
         { key: "calendar_rustical", label: "Rustical",    promGroup: "rustical" },
         { key: "calendar_calsync",  label: "Calsync",     promGroup: "calendar-syncer" },
         { key: "calendar_calino",   label: "Calino",      promGroup: "calino-proxy" },

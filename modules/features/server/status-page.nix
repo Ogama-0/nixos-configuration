@@ -192,6 +192,30 @@ in
                   ];
                 }
                 {
+                  # Nextcloud, which this host runs only for its Notes app
+                  # (see nextcloud.nix). /status.php is unauthenticated and
+                  # answers 200 with the version JSON; "/" redirects to
+                  # /login, which would fail [STATUS] == 200.
+                  #
+                  # Probed on the ipv6 name, not the public one: that name's
+                  # AAAA points straight at oserv, so this row does not go red
+                  # when the friend's VPS — which fronts the public name for
+                  # IPv4 clients — is unregistered or down.
+                  #
+                  # 600ms, not the 300 every other row uses: this is PHP-FPM
+                  # plus Postgres plus two proxies, and 300 would park the row
+                  # permanently in the widget's "degraded" tier, which would
+                  # make the one tier that means something useless here.
+                  name = "Notes";
+                  group = "dev";
+                  url = "https://notes.${config.ogama.server.ipv6Host}/status.php";
+                  interval = "15s";
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[RESPONSE_TIME] < 600"
+                  ];
+                }
+                {
                   name = "Wakapi";
                   group = "dev";
                   # https, not http: the public vhost is https-only (see
