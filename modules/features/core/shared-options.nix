@@ -57,7 +57,6 @@ let
               nextcloud = "${HDD_app}/nextcloud";
             };
             document = "${HDD_path}/document";
-            immichExternalLibrary = "${HDD_path}/document/media/photos/immich_external_library";
             share = rec {
               path = "${HDD_path}/share";
               public_HDD_path = "${path}/public";
@@ -86,7 +85,6 @@ let
                 opencloud = "${HDD_app}/opencloud";
               };
               document = "${HDD_path}/document";
-              immichExternalLibrary = "${HDD_path}/document/media/photos/immich_external_library";
               share = rec {
                 path = "${HDD_path}/share";
                 public_HDD_path = "${path}/public";

@@ -328,7 +328,6 @@ in
                 (mkBorgEndpoint "Borg Jellyfin" "borgbackup-job-hdd-app-jellyfin-backup")
                 (mkBorgEndpoint "Borg OpenCloud" "borgbackup-job-hdd-app-opencloud-backup")
                 (mkBorgEndpoint "Borg Document" "borgbackup-job-hdd-document-backup")
-                (mkBorgEndpoint "Borg Immich External Library" "borgbackup-job-hdd-immich-external-library-backup")
               ];
             };
           };

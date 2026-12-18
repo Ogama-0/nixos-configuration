@@ -76,11 +76,6 @@ in
         paths = config.ogama.server.path.hdd.document;
         repo = config.ogama.server.path.backup.hdd.document;
       };
-
-      "hdd-immich-external-library-backup" = mkBasicJob {
-        paths = config.ogama.server.path.hdd.immichExternalLibrary;
-        repo = config.ogama.server.path.backup.hdd.immichExternalLibrary;
-      };
     };
 
     repos = {
@@ -116,11 +111,6 @@ in
         authorizedKeys = [ config.ogama.identity.sshPubkey ];
         path = config.ogama.server.path.backup.hdd.document;
       };
-
-      "hdd-immich-external-library-backup" = {
-        authorizedKeys = [ config.ogama.identity.sshPubkey ];
-        path = config.ogama.server.path.backup.hdd.immichExternalLibrary;
-      };
       # --------- REMOTE --------- #
       "laptop-document-backup" = {
         authorizedKeys = [ config.ogama.identity.sshPubkey ];
@@ -134,7 +124,6 @@ in
 
     "d ${config.ogama.server.path.backup.HDD_path}                   0755 borg users -"
     "d ${config.ogama.server.path.backup.hdd.document}              0755 borg users -"
-    "d ${config.ogama.server.path.backup.hdd.immichExternalLibrary} 0755 borg users -"
     "d ${config.ogama.server.path.backup.hdd.share.path}             0755 borg users -"
     "d ${config.ogama.server.path.backup.hdd.share.public_HDD_path}  0755 borg users -"
     "d ${config.ogama.server.path.backup.HDD_app}                    0755 borg users -"
