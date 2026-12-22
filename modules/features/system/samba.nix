@@ -148,7 +148,7 @@ in
                   "force user" = config.ogama.identity.user;
                   "force group" = "users";
                   "fruit:time machine" = "yes";
-                  "fruit:time machine max size" = "500G";
+                  "fruit:time machine max size" = "750G";
                 };
               };
             };
