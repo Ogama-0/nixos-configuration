@@ -178,19 +178,19 @@ in
                     "[RESPONSE_TIME] < 300"
                   ];
                 }
-                {
-                  # Joplin Server runs in docker (see joplin.nix). /api/ping
-                  # is its health endpoint and answers 200 {"status":"ok"}; "/"
-                  # redirects to /login, which would fail [STATUS] == 200.
-                  name = "Joplin";
-                  group = "dev";
-                  url = "http://joplin.tail.${config.ogama.server.domain}/api/ping";
-                  interval = "15s";
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[RESPONSE_TIME] < 300"
-                  ];
-                }
+                # {
+                #   # Joplin Server runs in docker (see joplin.nix). /api/ping
+                #   # is its health endpoint and answers 200 {"status":"ok"}; "/"
+                #   # redirects to /login, which would fail [STATUS] == 200.
+                #   name = "Joplin";
+                #   group = "dev";
+                #   url = "http://joplin.tail.${config.ogama.server.domain}/api/ping";
+                #   interval = "15s";
+                #   conditions = [
+                #     "[STATUS] == 200"
+                #     "[RESPONSE_TIME] < 300"
+                #   ];
+                # }
                 {
                   # Nextcloud, which this host runs only for its Notes app
                   # (see nextcloud.nix). /status.php is unauthenticated and
