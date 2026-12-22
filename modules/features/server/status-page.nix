@@ -208,7 +208,7 @@ in
                   # make the one tier that means something useless here.
                   name = "Notes";
                   group = "dev";
-                  url = "https://notes.${config.ogama.server.ipv6Host}/status.php";
+                  url = "https://notes.${config.ogama.server.domain}/status.php";
                   interval = "15s";
                   conditions = [
                     "[STATUS] == 200"
