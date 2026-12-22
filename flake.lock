@@ -114,9 +114,27 @@
         "url": "ssh://git@github.com/Ogama-0/lsi-web-interface"
       }
     },
-    "nixos-hardware": {
+    "luciole": {
       "inputs": {
         "nixpkgs": "nixpkgs_2"
+      },
+      "locked": {
+        "lastModified": 1797970222,
+        "narHash": "sha256-c3d3sPrJdvZdQvX9t0ldSsoyZvVbfnsw3Aw7dfHZaFY=",
+        "owner": "noctalia-dev",
+        "repo": "luciole",
+        "rev": "08f992f713962ef8c0be52b3f862d61692b17686",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "repo": "luciole",
+        "type": "github"
+      }
+    },
+    "nixos-hardware": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_3"
       },
       "locked": {
         "lastModified": 1796585350,
@@ -167,6 +185,19 @@
     },
     "nixpkgs_2": {
       "locked": {
+        "lastModified": 1797460341,
+        "narHash": "sha256-vaHcLEvJYSWZxA8JACbMyoInlrige/XJbC8mJBsitds=",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1143916.23bf3288d87f/nixexprs.tar.zst"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst"
+      }
+    },
+    "nixpkgs_3": {
+      "locked": {
         "lastModified": 1789546076,
         "narHash": "sha256-vWkSk5bbfTqdtMoSgD9FshACO8JCvXTFi+3cqEp0mH0=",
         "rev": "b1b875982b17dabde9b4a37f3e229e74913e6db3",
@@ -178,7 +209,7 @@
         "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
       }
     },
-    "nixpkgs_3": {
+    "nixpkgs_4": {
       "locked": {
         "lastModified": 1796755716,
         "narHash": "sha256-xpJZIPFZu580dso4pXo0MGRrU1SNhrK6eNDaPYRsIcc=",
@@ -222,8 +253,9 @@
         "home-manager": "home-manager",
         "import-tree": "import-tree",
         "lsi-web-interface": "lsi-web-interface",
+        "luciole": "luciole",
         "nixos-hardware": "nixos-hardware",
-        "nixpkgs": "nixpkgs_3",
+        "nixpkgs": "nixpkgs_4",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "quickshell": "quickshell",
         "sops-nix": "sops-nix",
