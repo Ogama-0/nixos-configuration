@@ -29,6 +29,23 @@ loki.relabel "journal" {
 		source_labels = ["__journal_syslog_identifier"]
 		target_label  = "syslog_identifier"
 	}
+
+	// pid 1 logs "Starting X...", "Started X", "Failed X" and the resource
+	// summary *itself*, so those entries carry _SYSTEMD_UNIT=init.scope and the
+	// unit they are about only in the UNIT= field. Without this rule they land
+	// in Loki as unit="init.scope", which is why a panel querying
+	// {unit="la-scene-interieure-maj.service"} reads "No data" on every tick
+	// that deploys nothing: the script prints only when the revs differ, and the
+	// surrounding Starting/Finished lines were filed under init.scope.
+	//
+	// Must come *after* the __journal__systemd_unit rule and carry regex="(.+)":
+	// ordered first it would be overwritten back to init.scope, and without the
+	// regex an absent UNIT= (every ordinary service line) would blank the label.
+	rule {
+		source_labels = ["__journal_unit"]
+		regex         = "(.+)"
+		target_label  = "unit"
+	}
 }
 
 loki.source.journal "read" {
