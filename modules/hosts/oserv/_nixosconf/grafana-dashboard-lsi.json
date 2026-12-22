@@ -84,7 +84,16 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s",
-          "decimals": 0
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
