@@ -49,6 +49,31 @@ Item {
     readonly property string idleFlag:
         Quickshell.env("XDG_RUNTIME_DIR") + "/@idleInhibitFlag@"
 
+    // ---------------- quick standby ----------------
+    //
+    // The ambient now-playing screen (docs/standby-screen.md) normally arrives
+    // thirty seconds into being left alone with music playing. This drops that
+    // to five, which is the difference between an idle screen and a stereo
+    // display: you press play, you put the laptop down on the side, and the
+    // picture is up by the time you have let go of it.
+    //
+    // Not a change to the 30s timeout, a second timeout beside it, because the
+    // two wants are genuinely different - five seconds of stillness happens
+    // constantly while you are reading - and the tile is which one is in force.
+    property bool quickStandbyOn: false
+
+    // Written by this tile and nothing else; sway-idle.nix tests for it in
+    // front of its short standby timeout. Same arrangement as idleFlag above,
+    // and $XDG_RUNTIME_DIR is read here rather than baked in for the same
+    // reason: Process builds argv without a shell.
+    readonly property string quickStandbyFlag:
+        Quickshell.env("XDG_RUNTIME_DIR") + "/@quickStandbyFlag@"
+
+    // Substituted from ogama.desktop.swayIdle.quickStandbySeconds, so the
+    // tooltip names the real number instead of a "5" that would quietly stop
+    // being true the day the option moved.
+    readonly property int quickStandbySeconds: @quickStandbySeconds@
+
     // Deliberately NOT what the tile toggles. Closing the lid locks the
     // session whatever this says - `before-sleep` is unguarded on purpose, so
     // switching idle off cannot turn into suspending to an unlocked desktop.
@@ -64,9 +89,9 @@ Item {
         { id: "performance", icon: "bolt",  name: "Performance" }
     ]
 
-    // What the grid renders. Order here IS display order: four to a row, and
-    // there are exactly eight, so adding a ninth needs a third row in
-    // ToggleGrid.qml and the height to put it in.
+    // What the grid renders. Order here IS display order, four columns to a
+    // row, and ToggleGrid derives its row count from this list - so adding one
+    // costs nothing here but shortens every tile in the block.
     readonly property var items: [
         { key: "dnd", icon: dndOn ? "bell-off" : "bell",
           name: dndOn ? "Do not disturb" : "Notifications on", active: dndOn },
@@ -88,7 +113,31 @@ Item {
           active: idleOn && !fullscreenOn },
         { key: "lock", icon: "lock", name: "Lock the screen", action: true },
         { key: "dark", icon: darkOn ? "moon" : "sun",
-          name: darkOn ? "Dark mode" : "Light mode", active: darkOn }
+          name: darkOn ? "Dark mode" : "Light mode", active: darkOn },
+        // Full width, on its own row. Nine tiles in four columns leaves a hole
+        // whatever order they go in, and a switch across the foot of the block
+        // reads as deliberate where one lonely square does not.
+        //
+        // `active` is THIS SWITCH and nothing else. It was
+        // `quickStandbyOn && !idleHeldOff`, copied off the idle tile above -
+        // and that is wrong here in a way that cost an evening: with the idle
+        // inhibit set (which is a normal thing to leave on), the tile could
+        // never light however many times it was pressed. It wrote its flag
+        // correctly every time and reported "off", so pressing it looked like
+        // a dead button rather than like a toggle whose effect is suspended.
+        //
+        // The idle tile can do that because `idleOn` IS what it governs. This
+        // one governs a timeout, and whether that timeout is currently allowed
+        // to fire is somebody else's state - so it goes in the NAME, the way
+        // the idle tile reports the fullscreen inhibit it does not own.
+        { key: "quick", icon: "disc", span: 4,
+          name: quickStandbyOn
+                  ? (idleHeldOff
+                       ? "Quick standby on, but idle is held off"
+                       : "Quick standby: the music screen after "
+                         + quickStandbySeconds + "s")
+                  : "Quick standby off",
+          active: quickStandbyOn }
     ]
 
     // ---------------- actions ----------------
@@ -101,6 +150,7 @@ Item {
         case "wifi":    wifiProc.toggle(!wifiOn); break;
         case "bt":      btProc.toggle(!btOn); break;
         case "idle":    idleProc.toggle(!idleOn); break;
+        case "quick":   quickProc.toggle(!quickStandbyOn); break;
         case "dark":    darkProc.toggle(); break;
         case "lock":    lockRequested(); break;
         }
@@ -193,6 +243,24 @@ Item {
     }
     Process { id: idleSet }
 
+    // Read back rather than remembered, same as the idle flag and for the same
+    // reason: darkman restarts this process twice a day, and anything held
+    // only in a property here would silently reset to its default. The
+    // polarity is the opposite one - presence means ON - which is the kinder
+    // direction for a missing file: quick standby simply does not happen.
+    Process {
+        id: quickProc
+        command: ["test", "-e", root.quickStandbyFlag]
+        function toggle(on) {
+            quickSet.command = on ? ["touch", root.quickStandbyFlag]
+                                  : ["rm", "-f", root.quickStandbyFlag];
+            quickSet.running = true;
+            root.quickStandbyOn = on;
+        }
+        onExited: code => root.quickStandbyOn = code === 0
+    }
+    Process { id: quickSet }
+
     // Sway has no "am I idle-inhibited" query, so the inhibit has to be
     // re-derived from the thing that causes it: a fullscreen window that is
     // actually on screen.
@@ -264,6 +332,7 @@ Item {
             wifiProc.running = true;
             btProc.running = true;
             idleProc.running = true;
+            quickProc.running = true;
             fullscreenProc.running = true;
             darkProc.running = true;
         }

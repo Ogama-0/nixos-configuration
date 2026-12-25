@@ -66,6 +66,18 @@ Scope {
     // MprisModel.qml for why the choice has to remember anything at all.
     MprisModel { id: mpris }
 
+    // The session's run of tracks, for the standby screen's queue strip.
+    //
+    // Up here and not inside Standby, because it has to have been watching
+    // since long before that screen appears: the strip's whole content is the
+    // sequence that went past while nobody was looking at an idle screen. A
+    // copy owned by the surface would come up empty every time and fill in one
+    // track per skip.
+    //
+    // Free to leave running - no process, no timer, no request. It is
+    // property changes on the player object above.
+    TrackHistory { id: history; player: mpris.player }
+
     // ONE album-art read for the whole session.
     //
     // The music card and the standby screen are both coloured by the cover,
@@ -194,6 +206,7 @@ Scope {
         weatherOk: weather.ok
         calendar: calendarWidget.model
         notifications: controlPanel.notificationServer
+        trackHistory: history
         primaryOutput: shell.primaryScreenName
         // An idle screen animating under an opaque lock is work nobody can
         // see - and the lock is the surface that owns the session.

@@ -144,6 +144,19 @@ Item {
                          "M 9 4 L 9 9 L 4 9 M -4 9 L -9 9 L -9 4",
                          ""],
                      f: "" };
+        // A record: outer edge, one groove, spindle hole. The quick standby
+        // tile, and it is the standby SCREEN's own emblem - that surface is a
+        // spinning record (qml/standby/Sleeve.qml), so the tile wears the
+        // thing it summons rather than another clock or another eye.
+        //
+        // Deliberately not an eye variant. The idle tile two cells along is
+        // the eye, and these two toggles are easy enough to confuse by name
+        // without sharing a silhouette as well.
+        case "disc":
+            return { s: ["M 0 -9.5 A 9.5 9.5 0 1 1 0 9.5 A 9.5 9.5 0 1 1 0 -9.5 Z",
+                         "M 0 -4.6 A 4.6 4.6 0 1 1 0 4.6 A 4.6 4.6 0 1 1 0 -4.6 Z",
+                         ""],
+                     f: "M -1.6 0 A 1.6 1.6 0 1 1 1.6 0 A 1.6 1.6 0 1 1 -1.6 0 Z" };
         case "speaker":
             return { s: ["M 5 -4.5 A 5 5 0 0 1 5 4.5", "", ""],
                      f: "M -8 -3 L -4 -3 L 1 -8 L 1 8 L -4 3 L -8 3 Z" };

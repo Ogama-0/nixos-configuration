@@ -1,6 +1,7 @@
 import QtQuick
 
-// The toggle block: four columns, two rows, eight tiles, one per cell.
+// The toggle block: four columns, as many rows as the items need, one tile
+// per cell.
 //
 // `items` is a plain list of { key, icon, name, active, action } so the grid
 // can be rendered from a stub in a render fixture without the real backends
@@ -20,19 +21,34 @@ Item {
     signal tileHovered(string key, real centreX, real topY, bool entered)
 
     readonly property real tileW: (width - 3 * gap * uiScale) / 4
-    readonly property real tileH: (height - gap * uiScale) / 2
+
+    // Derived from the slots, NOT a constant 2.
+    //
+    // It was `(height - gap) / 2`, with a comment warning that a ninth tile
+    // would squash all three rows. It does exactly that, and the squash is
+    // the point: the toggle zone is 322x168 in 1080p units inside a sheet
+    // whose every zone boundary is hand-arithmetic (ControlPanel.qml), so
+    // there is no height to be had without moving the calendar, the disks and
+    // the notification list down with it. Three rows of shorter tiles is the
+    // cheap half of that trade - the tiles are icon-only and centred, so what
+    // changes is the plate's proportions and not whether anything fits.
+    //
+    // The ninth tile spans all four columns for the same reason: nine tiles in
+    // four columns leaves a hole, and a full-width switch at the foot of the
+    // block reads as deliberate where one lonely square does not.
+    readonly property int rows:
+        root.slots.length === 0 ? 1 : root.slots[root.slots.length - 1].row + 1
+
+    readonly property real tileH:
+        (height - (root.rows - 1) * gap * uiScale) / root.rows
 
     // Column and row per item, accumulated rather than derived from the
     // index, so a tile that asks for `span: 2` pushes everything after it
     // along instead of landing on top of its neighbour.
     //
-    // The lock tile used to span two columns off `action: true`. It no longer
-    // does: the idle toggle took the freed cell, and eight single-width tiles
-    // are exactly the 4x2 the zone has room for (322x168 in 1080p units, set
-    // in ControlPanel.qml). `action` is now styling only - ToggleTile still
-    // reads it. A ninth tile, or a span that pushes the count past eight,
-    // needs a third row AND the height in toggleZone to put it in; tileH
-    // divides by 2 and would otherwise just squash all three.
+    // The lock tile used to span two columns off `action: true`; the idle
+    // toggle took the freed cell, and `action` is styling only now -
+    // ToggleTile still reads it.
     readonly property var slots: {
         const out = [];
         let col = 0, row = 0;

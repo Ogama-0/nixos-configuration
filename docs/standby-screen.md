@@ -19,6 +19,9 @@ qml/standby/HorizonWave.qml      the staircase wave
 qml/standby/Sleeve.qml           the spinning record, its glow and its shine
 qml/standby/TransportGlyph.qml   the ⏮ ⏯ ⏭ that confirms a keypress
 qml/standby/NowPlaying.qml       title, artist, album, progress
+qml/standby/QueueStrip.qml       where you are in the session's run of tracks
+qml/standby/QueueSlot.qml        one track in that strip
+qml/common/TrackHistory.qml      THE sequence (shared, session-wide)
 qml/standby/StandbyCard.qml      the column's card chrome
 qml/standby/StandbyClock.qml     time, date, weather
 qml/standby/EventList.qml        the next two from khal
@@ -35,6 +38,7 @@ qml/common/ColorUtils.qml        ink()/mark(): an album stop as text, or as
 
 | | |
 |---|---|
+| **5s**, the same conditions **plus** the quick-standby flag — see below | `quickshell ipc -c widgets call standby reveal` |
 | **30s**, only if a player is playing, and only if the idle-inhibit flag is absent | `quickshell ipc -c widgets call standby reveal` |
 | **300s** | the lockscreen — *skipped while playing*, unchanged |
 | **600s** | screens off — *skipped while playing*, unchanged |
@@ -50,6 +54,154 @@ It also goes when the lock engages underneath it, and ten seconds after the
 player leaves the bus entirely — ten, because the gap between two tracks is
 not the end of anything. **Pausing with space keeps it up**: you pressed a
 key on this screen, you did not come back to the machine.
+
+## Quick standby — the five-second fuse
+
+The ninth tile in the control panel's toggle block, the wide one across the
+foot of it wearing a record.
+
+Thirty seconds is right for an idle screen and wrong for a stereo. When the
+machine is playing music **in a room** — you press play, you put the laptop
+down on the side — half a minute of an untouched desktop is half a minute of
+looking at a text editor. With the tile on, the screen is up by the time you
+have let go of the lid.
+
+It is a **second timeout beside the 30s one**, not a change to it:
+
+```
+ogama.desktop.swayIdle.quickStandbySeconds    5, the short fuse
+ogama.desktop.swayIdle.quickStandbyFlagName   laserbar-standby-quick
+```
+
+and the tile is which one is in force. Five seconds of stillness happens
+constantly while you are reading something, so this cannot be the default, and
+thirty is the wrong answer for the case it exists for — so it is a toggle.
+
+The mechanism is the **idle tile's, with the polarity reversed**. The panel
+writes `$XDG_RUNTIME_DIR/laserbar-standby-quick` and nothing else does;
+`sway-idle.nix` tests for it in front of the short timeout. A flag file rather
+than a swayidle restart, for the same reason the idle tile uses one. Presence
+means on, which is the kinder direction for a name that drifts: a missing flag
+reads as "quick standby is off", so a rename leaves a tile that appears to do
+nothing rather than a machine that stops locking.
+
+Both timeouts stay armed. With the flag present the 5s one fires and the 30s
+`reveal` lands on a screen that is already up, which is a no-op.
+
+**Its `resumeCommand` is guarded on the flag too, and that is not symmetry.**
+Unguarded, it spawns a `quickshell ipc` on the first input after *every* five
+seconds of stillness for the whole life of the session — and it would take
+down a screen summoned by hand with `Mod+Shift+Escape` five seconds after you
+asked for it.
+
+The tile reports the idle inhibit when one is in force (`Quick standby on, but
+idle is held off`) for the reason the idle tile names its two causes: a toggle
+that is on and doing nothing is the state that wastes an afternoon of guessing.
+`skipIfInhibited` wraps this timeout like every other one.
+
+**That report lives in the name and NOT in `active`**, and the difference is a
+bug already paid for. `active` was `quickStandbyOn && !idleHeldOff`, copied off
+the idle tile — so with the idle inhibit set, which is a perfectly normal thing
+to leave on, the tile could never light however many times it was pressed. It
+wrote its flag correctly every time and drew itself as off, which reads as a
+dead button rather than as a toggle whose effect is suspended.
+
+The idle tile can fold its inhibit into `active` because `idleOn` *is* what it
+governs. This one governs a timeout, and whether that timeout is allowed to
+fire is somebody else's state. A tile's fill is its own switch; what it cannot
+do is reported in words.
+
+### Nine tiles means three rows, and the block got shorter
+
+`ToggleGrid.qml` derived its row count from a constant `2` and carried a
+comment saying a ninth tile would need a third row *and the height to put it
+in*. It now derives the count from the slots — and there is no height to be
+had. The toggle zone is 322x168 in 1080p units inside a sheet whose every zone
+boundary is hand-arithmetic in `ControlPanel.qml`, so the only way to grow it
+is to push the calendar, the disks and the notification list down.
+
+Three rows of shorter tiles is the cheap half of that trade: the tiles are
+icon-only and centred, so what changes is the plate's proportions, not whether
+anything fits. The ninth tile carries `span: 4` and takes the third row
+whole — nine tiles in four columns leaves a hole wherever it goes, and a
+full-width switch at the foot of the block reads as deliberate where one lonely
+square does not.
+
+## The queue strip
+
+Across the top of the stage: what came before, what is playing, and — when it
+is actually known — what comes next, over a row of marks saying how far into
+the session you are.
+
+### There is no queue, and this does not pretend there is one
+
+Every forward-looking source is closed:
+
+| | |
+|---|---|
+| MPRIS `TrackList` | the interface that would give a real queue. **quickshell exposes none of it** — check `quickshell-service-mpris.qmltypes`: `MprisPlayer` has `next`, `previous`, `metadata` and no tracklist of any kind |
+| the player | `deezer_tui` publishes `HasTrackList: false` anyway |
+| album order | no `xesam:trackNumber` in its metadata, and shuffle is usually on, so album order would be the wrong answer even if it were there |
+
+So the **upcoming track is genuinely unknowable**, and a catalogue lookup or an
+album-order guess would be a confident lie on a surface whose whole job is to
+be glanceable.
+
+What *is* knowable is the sequence the shell has watched go past.
+`qml/common/TrackHistory.qml` records it with a cursor on the track playing,
+and the cursor moves rather than the list being rebuilt:
+
+| the new track is | |
+|---|---|
+| the entry **after** the cursor | the ordinary case — a track ended. Cursor forward. |
+| the entry **before** the cursor | you pressed `←`. Cursor back, **and the track you came from is now really next** |
+| the entry **at** the cursor | loop-one, or a seek the player re-announced. Not a move. |
+| anything else | a jump: a new playlist, a search, a double skip. Everything ahead of the cursor is truncated, because a stale "next" is worse than no next. |
+
+That second row is the whole forward side of the strip. It fills in exactly
+when it is true and is empty the rest of the time — and the empty slot draws
+**nothing**, not a dimmed `up next —`. This surface removes empty cards rather
+than emptying them, and a slot that is blank nine times out of ten teaches you
+to stop reading it.
+
+The marks underneath are what keeps the strip worth having on the ordinary run
+where the forward slot *is* empty: a growing line of them behind you is itself
+the shape of an evening.
+
+### Where it lives, and why not under the words
+
+Owned by **`shell.qml`**, not by the standby surface, and that is the load-
+bearing part. The strip's entire content is the sequence that went past while
+nobody was looking at an idle screen; a copy owned by the surface would come up
+empty every time and fill in one track per skip. It is free to leave running —
+no process, no timer, no request, just property changes on a player object the
+`MprisModel` already owns.
+
+Drawn at the **top** of the stage, which was the one empty part of this screen,
+and not above `NowPlaying`: the strip repeats the current title, and
+immediately above the 54px copy of it that would read as a duplicate rather
+than as a position in a list.
+
+### Two traps already paid for
+
+- **The marks take an `int` model, not an array of flags.** With a JS array as
+  a `Repeater`'s model every delegate is destroyed and rebuilt whenever
+  anything changes (the trap `NotificationToasts.qml` documents), so the
+  `Behavior`s would have had nothing to animate *from*: the lit mark would
+  teleport instead of travelling. An int model only adds and removes at the
+  tail, so the eleven marks live for the whole screen and which one is lit is
+  an ordinary binding on `index`.
+- **The unlit marks are the accent at low alpha, not `@dividerColor@`.** That
+  token is `#22base03` — a faint grey mark on the dark aurora, and nothing at
+  all on the light one, where the unlit marks vanished and the track read as a
+  single dash floating in space. The accent arrives already polarity-corrected
+  through `Standby.inkStops`, so fading it is legible in both variants without
+  a second token to keep in step.
+
+`TrackHistory.record()` takes plain strings rather than reading the player back
+out of scope, which is what lets `tests/laserbar/standby.qml` drive a five-deep
+sequence — stepped back one, so the forward slot actually holds something —
+without sitting through an album.
 
 ## Keys
 

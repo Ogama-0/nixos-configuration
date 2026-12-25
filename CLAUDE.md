@@ -105,13 +105,14 @@ qml/shell.qml                 the session root: instantiates one of everything
 qml/common/                   used by two or more features - PanelBeam, PanelIcon,
                               PanelSheet, ColorUtils, RevealMask, Sparkline,
                               CalendarModel, RemoteBadge, and the session-wide
-                              models shell.qml owns (MprisModel, RemoteSpectrum,
+                              models shell.qml owns (MprisModel, TrackHistory, RemoteSpectrum,
                               WeatherModel, NowClock)
 qml/laserbar/                 the momentary bar and its widgets
 qml/desktopwidgets/           the always-on desktop surfaces: wallpaper, clock,
                               music card, calendar card, server status
 qml/standby/                  the ambient now-playing screen swayidle puts up
-                              after 30s idle while music is playing
+                              after 30s idle while music is playing (5s with the
+                              panel's quick standby tile on)
 qml/lockscreen/               LockDark/LockLight - two designs, one Lock.qml
 qml/notification/             the freedesktop notification server, the centre,
                               the toasts and BeamWire (the bar's wire, at

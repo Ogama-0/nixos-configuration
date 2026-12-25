@@ -31,9 +31,30 @@ Scope {
         artUrl: "file:///home/ogama/nixos-configuration/assets/firefox-assets/Laylow2.png"
     }
 
+    // The real sequence component, driven by hand through record() - which is
+    // why that function takes strings instead of reading the player back out
+    // of scope. Five tracks deep with the cursor stepped BACK one, because
+    // that is the only state in which the forward slot holds anything: the
+    // track you came from is genuinely next, and a render with the cursor at
+    // the end would show an empty right-hand slot and prove nothing about it.
+    TrackHistory {
+        id: history
+
+        Component.onCompleted: {
+            history.record("t1", "Harbour Lights", "Vesper Lines", "Low Tide Sessions");
+            history.record("t2", "Cold Front", "Vesper Lines", "Low Tide Sessions");
+            history.record("t3", "Salt", "Amber Hollow", "Second Winter");
+            history.record("t4", "Pale Harbour", "Vesper Lines", "Low Tide Sessions");
+            history.record("t5", "Nine Fathoms", "Eider", "Bathymetry");
+            // Left, once: back onto t4, which puts t5 ahead of us for real.
+            history.record("t4", "Pale Harbour", "Vesper Lines", "Low Tide Sessions");
+        }
+    }
+
     Standby {
         id: standby
         art: art
+        trackHistory: history
         // Standby hands this to the Sleeve; the reader above is what colours
         // everything else. Both come from shell.qml in the real session.
         artUrl: art.artUrl

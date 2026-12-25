@@ -46,6 +46,11 @@ Scope {
     property bool weatherOk: false
     property var calendar: null
     property var notifications: null
+    // The session's run of tracks, for the queue strip across the top of the
+    // stage. Owned by shell.qml because it has to have been listening since
+    // long before this screen appeared - see qml/common/TrackHistory.qml, and
+    // read its header before expecting a real MPRIS queue out of it.
+    property var trackHistory: null
     property string primaryOutput: ""
     // The lock surface sits above everything; a screen animating underneath
     // one is work nobody can see.
@@ -731,6 +736,53 @@ Scope {
                     Connections {
                         target: root
                         function onSkipped(dir) { swellAnim.restart(); }
+                    }
+                }
+
+                // The queue strip, across the top of the stage: what came
+                // before, what is playing, and what is next when that is
+                // actually knowable (usually it is not - QueueStrip.qml and
+                // TrackHistory.qml both say why).
+                //
+                // Up here rather than under the words, for two reasons. The
+                // top of the stage is the one part of this screen that was
+                // empty, and the strip repeats the current title - which
+                // immediately above the 54px copy of it in NowPlaying would
+                // read as a duplicate rather than as a position in a list.
+                //
+                // Declared before the sleeve and after the wave: the wave's
+                // treads reach about 0.14 of the height at rest and cross up
+                // here only on a skip swell, which is exactly the moment the
+                // strip is changing anyway.
+                QueueStrip {
+                    id: queue
+                    visible: surface.isPrimary
+                    x: stage.stageCentre - width / 2
+                    y: stage.pad
+                    width: Math.min(820 * stage.ui, stage.stageSpan * 2)
+                    accent: root.inkAccent
+                    history: root.trackHistory
+                    uiScale: stage.ui
+
+                    // Travels with the sleeve and the words: same direction,
+                    // same curve, so a skip stays one movement.
+                    property real slide: 0
+                    transform: Translate { x: queue.slide }
+                    NumberAnimation {
+                        id: queueSlide
+                        target: queue
+                        property: "slide"
+                        to: 0
+                        duration: 420
+                        easing.type: Easing.OutCubic
+                    }
+
+                    Connections {
+                        target: root
+                        function onSkipped(dir) {
+                            queue.slide = dir * 54 * stage.ui;
+                            queueSlide.restart();
+                        }
                     }
                 }
 
